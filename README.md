@@ -371,7 +371,7 @@ The assignment lists meetings in weeks 6, 7, 9, 10, 11, and 12. Coordinate the f
 
 Detailed instructions, API schemas, diagrams, and verified commands will be added to `docs/` as implementation progresses. Keep this README updated whenever endpoint paths, service ports, technology choices, or deployment steps change.
 
-**Current status (14 November 2026): Initial repository setup and Patient Service development underway.**
+**Current status : Initial repository setup and Patient Service development underway.**
 
 - **Completed:** Private shared GitHub repository created; initial folder structure (`patient-service/`, `appointment-service/`, `notification-service/`, `k8s/`, `monitoring/`, `tests/`, `docs/`, `.github/workflows/`) created; root `docker-compose.yml` placeholder added.
 - **Completed and locally verified:** Patient Service registration (`POST /patients`), lookup by ID (`GET /patients/{id}`), health endpoint (`GET /health`), and error handling for unknown patients and duplicate email registration. Patient Service changes are present on `main`.
