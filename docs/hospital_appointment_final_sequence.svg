@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1700" height="1220" viewBox="0 0 1700 1220"><defs><marker id="arr" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8Z" fill="#527296"/></marker></defs><rect width="1700" height="1220" fill="#f5f8fc"/><rect width="1700" height="124" fill="#12233c"/>
+<text x="55" y="56" font-family="Arial,sans-serif" font-size="28" font-weight="700" fill="white" text-anchor="start">APPOINTMENT BOOKING — SERVICE INTERACTION SEQUENCE</text>
+<text x="55" y="91" font-family="Arial,sans-serif" font-size="17" font-weight="400" fill="#bdd0e9" text-anchor="start">Synchronous REST workflow with asynchronous SNS email delivery</text>
+<rect x="45.0" y="155" width="180" height="58" rx="10" fill="#e6eef9" stroke="#a9bfdc" stroke-width="1.7"/>
+<text x="135" y="189" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="#1d426f" text-anchor="middle">Client</text>
+<path d="M135 213 V1100" stroke="#b2c4dc" stroke-width="1.6" fill="none" stroke-dasharray="6 7" />
+<rect x="315.0" y="155" width="180" height="58" rx="10" fill="#e6eef9" stroke="#a9bfdc" stroke-width="1.7"/>
+<text x="405" y="189" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="#1d426f" text-anchor="middle">Patient Service</text>
+<path d="M405 213 V1100" stroke="#b2c4dc" stroke-width="1.6" fill="none" stroke-dasharray="6 7" />
+<rect x="620.0" y="155" width="180" height="58" rx="10" fill="#e6eef9" stroke="#a9bfdc" stroke-width="1.7"/>
+<text x="710" y="189" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="#1d426f" text-anchor="middle">Appointment Service</text>
+<path d="M710 213 V1100" stroke="#b2c4dc" stroke-width="1.6" fill="none" stroke-dasharray="6 7" />
+<rect x="940.0" y="155" width="180" height="58" rx="10" fill="#e6eef9" stroke="#a9bfdc" stroke-width="1.7"/>
+<text x="1030" y="189" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="#1d426f" text-anchor="middle">Notification Service</text>
+<path d="M1030 213 V1100" stroke="#b2c4dc" stroke-width="1.6" fill="none" stroke-dasharray="6 7" />
+<rect x="1250.0" y="155" width="180" height="58" rx="10" fill="#e6eef9" stroke="#a9bfdc" stroke-width="1.7"/>
+<text x="1340" y="189" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="#1d426f" text-anchor="middle">Amazon SNS</text>
+<path d="M1340 213 V1100" stroke="#b2c4dc" stroke-width="1.6" fill="none" stroke-dasharray="6 7" />
+<rect x="1487.5" y="155" width="185" height="58" rx="10" fill="#e6eef9" stroke="#a9bfdc" stroke-width="1.7"/>
+<text x="1580" y="189" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="#1d426f" text-anchor="middle">Email Subscriber</text>
+<path d="M1580 213 V1100" stroke="#b2c4dc" stroke-width="1.6" fill="none" stroke-dasharray="6 7" />
+<path d="M135 260 H405" stroke="#2b619a" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+<text x="270.0" y="250" font-family="Arial,sans-serif" font-size="13" font-weight="600" fill="#3d5677" text-anchor="middle">1. POST /patients {name, email}</text>
+<path d="M405 310 H135" stroke="#6b83a1" stroke-width="2" fill="none" stroke-dasharray="5 5" marker-end="url(#arr)"/>
+<text x="270.0" y="300" font-family="Arial,sans-serif" font-size="13" font-weight="600" fill="#3d5677" text-anchor="middle">201 Created {patient_id}</text>
+<path d="M135 373 H710" stroke="#2b619a" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+<text x="422.5" y="363" font-family="Arial,sans-serif" font-size="13" font-weight="600" fill="#3d5677" text-anchor="middle">2. POST /appointments {patient_id, slot_id}</text>
+<path d="M710 425 H405" stroke="#2b619a" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+<text x="557.5" y="415" font-family="Arial,sans-serif" font-size="13" font-weight="600" fill="#3d5677" text-anchor="middle">3. GET /patients/{id} (Kubernetes DNS)</text>
+<path d="M405 475 H710" stroke="#6b83a1" stroke-width="2" fill="none" stroke-dasharray="5 5" marker-end="url(#arr)"/>
+<text x="557.5" y="465" font-family="Arial,sans-serif" font-size="13" font-weight="600" fill="#3d5677" text-anchor="middle">200 OK {patient} or 404</text>
+<path d="M710 533 h75 v28 h-75" stroke="#527296" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+<text x="805" y="523" font-family="Arial,sans-serif" font-size="13" font-weight="600" fill="#3d5677" text-anchor="start">4. Check slot + persist appointment in own DB</text>
+<path d="M710 597 H1030" stroke="#2b619a" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+<text x="870.0" y="587" font-family="Arial,sans-serif" font-size="13" font-weight="600" fill="#3d5677" text-anchor="middle">5. POST /notifications {appointment_id, email}</text>
+<path d="M1030 650 H1340" stroke="#2b619a" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+<text x="1185.0" y="640" font-family="Arial,sans-serif" font-size="13" font-weight="600" fill="#3d5677" text-anchor="middle">6. Publish to SNS topic (credentials from Secret)</text>
+<path d="M1340 702 H1580" stroke="#2b619a" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+<text x="1460.0" y="692" font-family="Arial,sans-serif" font-size="13" font-weight="600" fill="#3d5677" text-anchor="middle">7. SNS delivers to confirmed email subscriber</text>
+<path d="M1340 757 H1030" stroke="#6b83a1" stroke-width="2" fill="none" stroke-dasharray="5 5" marker-end="url(#arr)"/>
+<text x="1185.0" y="747" font-family="Arial,sans-serif" font-size="13" font-weight="600" fill="#3d5677" text-anchor="middle">202 Accepted / publish response</text>
+<path d="M1030 810 H710" stroke="#6b83a1" stroke-width="2" fill="none" stroke-dasharray="5 5" marker-end="url(#arr)"/>
+<text x="870.0" y="800" font-family="Arial,sans-serif" font-size="13" font-weight="600" fill="#3d5677" text-anchor="middle">202 Accepted {notification_id/status}</text>
+<path d="M710 869 H135" stroke="#6b83a1" stroke-width="2" fill="none" stroke-dasharray="5 5" marker-end="url(#arr)"/>
+<text x="422.5" y="859" font-family="Arial,sans-serif" font-size="13" font-weight="600" fill="#3d5677" text-anchor="middle">201 Created {appointment_id, status}</text>
+<rect x="66" y="942" width="1565" height="204" rx="16" fill="#fff" stroke="#d2dfed" stroke-width="1.7"/>
+<text x="91" y="979" font-family="Arial,sans-serif" font-size="18" font-weight="700" fill="#1e436d" text-anchor="start">FAILURE HANDLING AND ARCHITECTURE RULES</text>
+<text x="96" y="1012" font-family="Arial,sans-serif" font-size="15" font-weight="400" fill="#405a7a" text-anchor="start">• If patient lookup fails (404 / timeout), reject booking; do not create an appointment.</text>
+<text x="96" y="1044" font-family="Arial,sans-serif" font-size="15" font-weight="400" fill="#405a7a" text-anchor="start">• If slot is unavailable, return 409 Conflict; enforce no double booking in Appointment Service.</text>
+<text x="96" y="1076" font-family="Arial,sans-serif" font-size="15" font-weight="400" fill="#405a7a" text-anchor="start">• If SNS publish fails, retain the booked appointment and record notification failure for retry.</text>
+<text x="96" y="1108" font-family="Arial,sans-serif" font-size="15" font-weight="400" fill="#405a7a" text-anchor="start">• Each service owns its SQLite database. Services communicate over HTTP using Kubernetes service DNS.</text>
+<text x="70" y="1182" font-family="Arial,sans-serif" font-size="14" font-weight="400" fill="#637a99" text-anchor="start">Design note: notification delivery is eventually consistent; SNS email subscriptions must be confirmed.</text>
+</svg>

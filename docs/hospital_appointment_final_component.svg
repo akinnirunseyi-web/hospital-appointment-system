@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1700" height="1140" viewBox="0 0 1700 1140">
+<defs>
+ <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#647b98"/></marker>
+ <filter id="shadow" x="-10%" y="-20%" width="120%" height="150%"><feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#0f2748" flood-opacity=".08"/></filter>
+</defs>
+<rect width="1700" height="1140" fill="#f5f8fc"/>
+<rect width="1700" height="128" fill="#12233c"/>
+
+<text x="65" y="55" font-family="Arial,Helvetica,sans-serif" font-size="30" font-weight="700" fill="#ffffff" text-anchor="start">HOSPITAL APPOINTMENT BOOKING SYSTEM</text>
+<text x="65" y="91" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="400" fill="#b8cce7" text-anchor="start">Microservices • Application &amp; deployment architecture</text>
+<rect x="1460" y="45" width="142.4" height="25" rx="12" fill="#264462" stroke="#264462" stroke-width="0"/>
+<text x="1470" y="62" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="600" fill="#ffffff" text-anchor="start">ARCHITECTURE v1.0</text>
+<rect x="45" y="156" width="310" height="154" rx="18" fill="#fff" stroke="#d6dfeb" stroke-width="1.5"/>
+<text x="70" y="187" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="700" fill="#54708e" text-anchor="start">CLIENT / API CONSUMER</text>
+<rect x="73" y="209" width="254" height="66" rx="12" fill="#edf3fa" stroke="#d6e2f2" stroke-width="1.5"/>
+<text x="200" y="236" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" fill="#183352" text-anchor="middle">HTTP / REST client</text>
+<text x="200" y="258" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#52708e" text-anchor="middle">JSON requests and responses</text>
+<rect x="395" y="156" width="880" height="154" rx="18" fill="#fff" stroke="#d6dfeb" stroke-width="1.5"/>
+<text x="423" y="186" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="700" fill="#54708e" text-anchor="start">SOURCE CONTROL &amp; DELIVERY PIPELINE</text>
+<g transform="translate(428 207) scale(0.8)">
+<circle cx="30" cy="30" r="29" fill="#202936"/>
+<path d="M16 21 L14 12 L24 17 Q30 14 36 17 L46 12 L44 21 Q51 29 45 40 Q40 47 34 47 L34 54 L26 54 L26 47 Q14 44 13 33 Q12 26 16 21" fill="white"/>
+</g>
+<text x="488" y="230" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#18283c" text-anchor="start">GitHub</text>
+<text x="488" y="250" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#647b98" text-anchor="start">Branches / pull requests</text>
+<path d="M707,238 L756,238" fill="none" stroke="#647b98" stroke-width="2" marker-end="url(#arrow)"/>
+<g transform="translate(773 207) scale(0.8)">
+<circle cx="30" cy="30" r="29" fill="#2376d2"/>
+<path d="M20 17 L43 30 L20 43 Z" fill="white"/>
+</g>
+<text x="832" y="230" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#18283c" text-anchor="start">GitHub Actions</text>
+<text x="832" y="250" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#647b98" text-anchor="start">Tests + image builds</text>
+<path d="M1088,238 L1134,238" fill="none" stroke="#647b98" stroke-width="2" marker-end="url(#arrow)"/>
+<g transform="translate(1152 207) scale(0.8)">
+<rect x="5" y="21" width="12" height="12" rx="1" fill="#2496ed"/>
+<rect x="20" y="21" width="12" height="12" rx="1" fill="#2496ed"/>
+<rect x="35" y="21" width="12" height="12" rx="1" fill="#2496ed"/>
+<rect x="20" y="6" width="12" height="12" rx="1" fill="#2496ed"/>
+<rect x="35" y="6" width="12" height="12" rx="1" fill="#2496ed"/>
+<rect x="50" y="21" width="12" height="12" rx="1" fill="#2496ed"/>
+<path d="M4 39 Q24 53 55 39 Q51 59 27 60 Q8 58 4 39" fill="#2496ed"/>
+</g>
+<text x="1210" y="230" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#18283c" text-anchor="start">Docker</text>
+<text x="1210" y="250" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#647b98" text-anchor="start">Images</text>
+<rect x="1310" y="156" width="345" height="154" rx="18" fill="#fff" stroke="#d6dfeb" stroke-width="1.5"/>
+<text x="1337" y="186" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="700" fill="#54708e" text-anchor="start">LOCAL DEVELOPMENT</text>
+<g transform="translate(1337 209) scale(0.75)">
+<rect x="5" y="21" width="12" height="12" rx="1" fill="#2496ed"/>
+<rect x="20" y="21" width="12" height="12" rx="1" fill="#2496ed"/>
+<rect x="35" y="21" width="12" height="12" rx="1" fill="#2496ed"/>
+<rect x="20" y="6" width="12" height="12" rx="1" fill="#2496ed"/>
+<rect x="35" y="6" width="12" height="12" rx="1" fill="#2496ed"/>
+<rect x="50" y="21" width="12" height="12" rx="1" fill="#2496ed"/>
+<path d="M4 39 Q24 53 55 39 Q51 59 27 60 Q8 58 4 39" fill="#2496ed"/>
+</g>
+<text x="1398" y="232" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#18283c" text-anchor="start">Docker Compose</text>
+<text x="1398" y="253" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#647b98" text-anchor="start">Integrated local testing</text>
+<rect x="45" y="350" width="1230" height="617" rx="24" fill="#f0f5ff" stroke="#b4c9ea" stroke-width="2"/>
+<g transform="translate(71 371) scale(0.83)">
+<path d="M30 2 L56 17 L56 46 L30 61 L4 46 L4 17 Z" fill="#326ce5"/>
+<circle cx="30" cy="32" r="11" fill="none" stroke="white" stroke-width="4"/>
+<path d="M30 10 V21 M30 43 V54" stroke="white" stroke-width="3" transform="rotate(0 30 32)"/>
+<path d="M30 10 V21 M30 43 V54" stroke="white" stroke-width="3" transform="rotate(60 30 32)"/>
+<path d="M30 10 V21 M30 43 V54" stroke="white" stroke-width="3" transform="rotate(120 30 32)"/>
+<path d="M30 10 V21 M30 43 V54" stroke="white" stroke-width="3" transform="rotate(180 30 32)"/>
+<path d="M30 10 V21 M30 43 V54" stroke="white" stroke-width="3" transform="rotate(240 30 32)"/>
+<path d="M30 10 V21 M30 43 V54" stroke="white" stroke-width="3" transform="rotate(300 30 32)"/>
+</g>
+<text x="139" y="396" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="700" fill="#1b3f78" text-anchor="start">KUBERNETES CLUSTER • SERVICE DISCOVERY VIA DNS</text>
+<rect x="1005" y="372" width="113.60000000000001" height="25" rx="12" fill="#dbe9ff" stroke="#dbe9ff" stroke-width="0"/>
+<text x="1015" y="389" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="600" fill="#315b9b" text-anchor="start">Local cluster</text>
+<text x="77" y="442" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="600" fill="#587296" text-anchor="start">Namespace: hospital-booking</text>
+<text x="77" y="467" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#587296" text-anchor="start">Kubernetes DNS: patient-service, appointment-service, notification-service (ClusterIP)</text>
+<rect x="92" y="502" width="1130" height="70" rx="13" fill="#fff" stroke="#c4d5ee" stroke-width="1.5"/>
+<text x="657" y="532" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#1c477b" text-anchor="middle">CLIENT ACCESS: PORT-FORWARD / OPTIONAL INGRESS</text>
+<text x="657" y="554" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#5d7391" text-anchor="middle">REST endpoints: POST /patients • POST /appointments • POST /notifications</text>
+<rect x="87" y="621" width="350" height="250" rx="17" fill="#fff" stroke="#c6d7eb" stroke-width="1.5"/>
+<rect x="87" y="621" width="350" height="8" rx="4" fill="#3e7bba" stroke="#3e7bba" stroke-width="0"/>
+<text x="111" y="655" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" fill="#18283c" text-anchor="start">PATIENT SERVICE</text>
+<rect x="111" y="671" width="99.2" height="25" rx="12" fill="#eef3f9" stroke="#eef3f9" stroke-width="0"/>
+<text x="121" y="688" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="600" fill="#456383" text-anchor="start">Owner: Seyi</text>
+<text x="111" y="735" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="600" fill="#314c6d" text-anchor="start">REST API  •  JSON / HTTP</text>
+<text x="111" y="761" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#607b9b" text-anchor="start">/patients  •  /health</text>
+<path d="M261,778 L261,802" fill="none" stroke="#8aa4c4" stroke-width="2" marker-end="url(#arrow)"/>
+<ellipse cx="261" cy="813" rx="43" ry="11" fill="#dbe9ff" stroke="#4c80bc" stroke-width="2"/>
+<path d="M218 813 V851 Q261 873 304 851 V813" fill="#eaf3ff" stroke="#4c80bc" stroke-width="2"/>
+<path d="M218 832 Q261 853 304 832" fill="none" stroke="#4c80bc" stroke-width="1.5"/>
+<text x="261" y="887" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="600" fill="#2b4c74" text-anchor="middle">Private SQLite DB</text>
+<rect x="480" y="621" width="350" height="250" rx="17" fill="#fff" stroke="#c6d7eb" stroke-width="1.5"/>
+<rect x="480" y="621" width="350" height="8" rx="4" fill="#7355b6" stroke="#7355b6" stroke-width="0"/>
+<text x="504" y="655" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" fill="#18283c" text-anchor="start">APPOINTMENT SERVICE</text>
+<rect x="504" y="671" width="113.60000000000001" height="25" rx="12" fill="#eef3f9" stroke="#eef3f9" stroke-width="0"/>
+<text x="514" y="688" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="600" fill="#456383" text-anchor="start">Owner: Justin</text>
+<text x="504" y="735" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="600" fill="#314c6d" text-anchor="start">REST API  •  JSON / HTTP</text>
+<text x="504" y="761" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#607b9b" text-anchor="start">/slots  •  /appointments</text>
+<path d="M654,778 L654,802" fill="none" stroke="#8aa4c4" stroke-width="2" marker-end="url(#arrow)"/>
+<ellipse cx="654" cy="813" rx="43" ry="11" fill="#dbe9ff" stroke="#4c80bc" stroke-width="2"/>
+<path d="M611 813 V851 Q654 873 697 851 V813" fill="#eaf3ff" stroke="#4c80bc" stroke-width="2"/>
+<path d="M611 832 Q654 853 697 832" fill="none" stroke="#4c80bc" stroke-width="1.5"/>
+<text x="654" y="887" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="600" fill="#2b4c74" text-anchor="middle">Private SQLite DB</text>
+<rect x="873" y="621" width="350" height="250" rx="17" fill="#fff" stroke="#c6d7eb" stroke-width="1.5"/>
+<rect x="873" y="621" width="350" height="8" rx="4" fill="#198a81" stroke="#198a81" stroke-width="0"/>
+<text x="897" y="655" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" fill="#18283c" text-anchor="start">NOTIFICATION SERVICE</text>
+<rect x="897" y="671" width="106.4" height="25" rx="12" fill="#eef3f9" stroke="#eef3f9" stroke-width="0"/>
+<text x="907" y="688" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="600" fill="#456383" text-anchor="start">Owner: Alahi</text>
+<text x="897" y="735" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="600" fill="#314c6d" text-anchor="start">REST API  •  JSON / HTTP</text>
+<text x="897" y="761" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#607b9b" text-anchor="start">/notifications  •  /health</text>
+<path d="M1047,778 L1047,802" fill="none" stroke="#8aa4c4" stroke-width="2" marker-end="url(#arrow)"/>
+<ellipse cx="1047" cy="813" rx="43" ry="11" fill="#dbe9ff" stroke="#4c80bc" stroke-width="2"/>
+<path d="M1004 813 V851 Q1047 873 1090 851 V813" fill="#eaf3ff" stroke="#4c80bc" stroke-width="2"/>
+<path d="M1004 832 Q1047 853 1090 832" fill="none" stroke="#4c80bc" stroke-width="1.5"/>
+<text x="1047" y="887" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="600" fill="#2b4c74" text-anchor="middle">Private SQLite DB</text>
+<path d="M437 697 H478" fill="none" stroke="#7355b6" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="458" y="685" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="600" fill="#546b88" text-anchor="middle">HTTP GET</text>
+<path d="M830 697 H871" fill="none" stroke="#198a81" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="851" y="685" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="600" fill="#546b88" text-anchor="middle">HTTP POST</text>
+<path d="M262,572 L262,619" fill="none" stroke="#647b98" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M655,572 L655,619" fill="none" stroke="#647b98" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M1048,572 L1048,619" fill="none" stroke="#647b98" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="80" y="931" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="600" fill="#48688c" text-anchor="start">No cross-service database access • One SQLite DB per service • PVC per database</text>
+<rect x="1310" y="350" width="345" height="365" rx="18" fill="#fff" stroke="#d6dfeb" stroke-width="1.5"/>
+<text x="1338" y="382" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="700" fill="#54708e" text-anchor="start">EXTERNAL NOTIFICATIONS</text>
+<g transform="translate(1350 416) scale(1)">
+<rect x="3" y="4" width="54" height="52" rx="9" fill="#d86616"/>
+<circle cx="30" cy="30" r="6" fill="white"/>
+<circle cx="13" cy="15" r="4" fill="white"/>
+<path d="M30,30 L13,15" fill="none" stroke="white" stroke-width="2"/>
+<circle cx="47" cy="15" r="4" fill="white"/>
+<path d="M30,30 L47,15" fill="none" stroke="white" stroke-width="2"/>
+<circle cx="13" cy="45" r="4" fill="white"/>
+<path d="M30,30 L13,45" fill="none" stroke="white" stroke-width="2"/>
+<circle cx="47" cy="45" r="4" fill="white"/>
+<path d="M30,30 L47,45" fill="none" stroke="white" stroke-width="2"/>
+</g>
+<text x="1425" y="444" font-family="Arial,Helvetica,sans-serif" font-size="21" font-weight="700" fill="#263d59" text-anchor="start">Amazon SNS</text>
+<text x="1425" y="469" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#647b98" text-anchor="start">Email topic / publish</text>
+<path d="M1480,497 L1480,532" fill="none" stroke="#647b98" stroke-width="2" marker-end="url(#arrow)"/>
+<g transform="translate(1350 547) scale(0.95)">
+<rect x="5" y="12" width="50" height="37" rx="5" fill="#dbe9ff" stroke="#4c80bc" stroke-width="3"/>
+<path d="M6 16 L30 34 L54 16" fill="none" stroke="#4c80bc" stroke-width="3"/>
+</g>
+<text x="1425" y="572" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#263d59" text-anchor="start">Subscribed recipients</text>
+<text x="1425" y="597" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#647b98" text-anchor="start">Confirmed test email delivery</text>
+<rect x="1336" y="634" width="291" height="52" rx="10" fill="#fff8ef" stroke="#f4d6ac" stroke-width="1.5"/>
+<text x="1481" y="656" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="600" fill="#9c5c15" text-anchor="middle">SNS is external to Minikube</text>
+<text x="1481" y="674" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="400" fill="#9c5c15" text-anchor="middle">Use credentials via Secrets</text>
+<path d="M1223 741 H1288 V455 H1345" fill="none" stroke="#d86616" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="1296" y="738" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="700" fill="#b55d15" text-anchor="start">Publish</text>
+<rect x="1310" y="745" width="345" height="222" rx="18" fill="#fff" stroke="#d6dfeb" stroke-width="1.5"/>
+<text x="1337" y="777" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="700" fill="#54708e" text-anchor="start">OBSERVABILITY</text>
+<g transform="translate(1341 801) scale(0.72)">
+<circle cx="30" cy="30" r="29" fill="#e6522c"/>
+<path d="M18 41 Q12 32 22 23 L25 12 L34 23 Q42 19 38 11 Q54 29 43 41 Z" fill="white"/>
+<path d="M16 44 H44 L39 52 H21 Z" fill="white"/>
+</g>
+<text x="1400" y="827" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#243d5a" text-anchor="start">Prometheus</text>
+<g transform="translate(1341 856) scale(0.72)">
+<circle cx="30" cy="30" r="29" fill="#f46800"/>
+<path d="M15 40 Q14 15 34 16 Q52 17 46 34 Q40 48 26 39 Q20 34 26 28 Q32 23 38 30" stroke="white" stroke-width="6" fill="none" stroke-linecap="round"/>
+</g>
+<text x="1400" y="882" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#243d5a" text-anchor="start">Grafana</text>
+<text x="1341" y="934" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#647b98" text-anchor="start">Centralized logs (Loki / equivalent)</text>
+<path d="M1274 879 H1307" fill="none" stroke="#647b98" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arrow)"/>
+<rect x="45" y="997" width="1610" height="105" rx="16" fill="#fff" stroke="#d6dfeb" stroke-width="1.5"/>
+<text x="72" y="1031" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="700" fill="#54708e" text-anchor="start">PLATFORM CONTROLS</text>
+<rect x="72" y="1048" width="178.4" height="25" rx="12" fill="#edf3fb" stroke="#edf3fb" stroke-width="0"/>
+<text x="82" y="1065" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="600" fill="#3d587b" text-anchor="start">RBAC / ServiceAccounts</text>
+<rect x="302" y="1048" width="135.2" height="25" rx="12" fill="#edf3fb" stroke="#edf3fb" stroke-width="0"/>
+<text x="312" y="1065" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="600" fill="#3d587b" text-anchor="start">NetworkPolicies*</text>
+<rect x="503" y="1048" width="214.4" height="25" rx="12" fill="#edf3fb" stroke="#edf3fb" stroke-width="0"/>
+<text x="513" y="1065" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="600" fill="#3d587b" text-anchor="start">Liveness / readiness probes</text>
+<rect x="768" y="1048" width="128.0" height="25" rx="12" fill="#edf3fb" stroke="#edf3fb" stroke-width="0"/>
+<text x="778" y="1065" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="600" fill="#3d587b" text-anchor="start">PVCs for SQLite</text>
+<rect x="966" y="1048" width="171.20000000000002" height="25" rx="12" fill="#edf3fb" stroke="#edf3fb" stroke-width="0"/>
+<text x="976" y="1065" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="600" fill="#3d587b" text-anchor="start">Metrics Server + HPA*</text>
+<text x="72" y="1090" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#667b96" text-anchor="start">* NetworkPolicies require a supporting CNI; HPA demo uses a stateless workload, not replicated SQLite services.</text>
+<path d="M200 310 V326 H657 V501" fill="none" stroke="#647b98" stroke-width="2.4" marker-end="url(#arrow)"/>
+<path d="M1030 310 V335 H1190 V348" fill="none" stroke="#647b98" stroke-width="2" stroke-dasharray="5 5" marker-end="url(#arrow)"/>
+</svg>
