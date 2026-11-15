@@ -6,6 +6,7 @@ import sqlite3
 app = Flask(__name__)
 init_db()
 
+
 @app.route("/", methods=["GET"])
 def home():
     return jsonify({
@@ -13,6 +14,7 @@ def home():
         "status": "running",
         "message": "Welcome to the Hospital Appointment System"
     })
+
 
 @app.route("/health", methods=["GET"])
 def health():
@@ -23,25 +25,6 @@ def health():
 
 @app.route("/patients", methods=["POST"])
 def register_patient():
-    @app.route("/patients", methods=["GET"])
-def get_patients():
-    connection = get_connection()
-
-    try:
-        patients = connection.execute(
-            """
-            SELECT id, name, email, phone
-            FROM patients
-            ORDER BY id
-            """
-        ).fetchall()
-
-        return jsonify([
-            dict(patient) for patient in patients
-        ]), 200
-
-    finally:
-        connection.close()
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict):
@@ -95,6 +78,27 @@ def get_patients():
         connection.close()
 
 
+@app.route("/patients", methods=["GET"])
+def get_patients():
+    connection = get_connection()
+
+    try:
+        patients = connection.execute(
+            """
+            SELECT id, name, email, phone
+            FROM patients
+            ORDER BY id
+            """
+        ).fetchall()
+
+        return jsonify([
+            dict(patient) for patient in patients
+        ]), 200
+
+    finally:
+        connection.close()
+
+
 @app.route("/patients/<int:patient_id>", methods=["GET"])
 def get_patient(patient_id):
     connection = get_connection()
@@ -120,6 +124,7 @@ def get_patient(patient_id):
 
     finally:
         connection.close()
+
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5001, debug=True)
