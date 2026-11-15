@@ -1,6 +1,6 @@
 # Hospital Appointment Booking System — Shared API Contract
 
-**Version:** 1.0 — implementation baseline (reconciled with earlier Patient Service tests)  
+**Version:** 1.1 — Patient Service implementation alignment (14 November 2026)  
 **Prepared by:** Seyi — Technical Lead / Patient Service Owner  
 **Implementers:** Justin (Appointment Service), Alahi (Notification Service / Amazon SNS)  
 **Status:** I have established this API contract as the implementation baseline for our team. It documents agreed design targets, not a claim that all endpoints are implemented. Justin and Alahi should flag any blockers or proposed interface changes to me before implementation.
@@ -57,7 +57,7 @@ The application uses fictional patient data and predefined appointment slots. No
 
 **Existing development port:** `5001`. Docker Compose internal port target: `5001`.  
 **Data fields:** `id`, `name`, `email`, `phone` in the tested patient response.  
-**Current evidence:** `POST /patients`, `GET /patients/{id}`, `GET /health`, duplicate-email handling, and unknown-patient handling were tested locally. The listing and update endpoints below are **planned, not yet verified**.
+**Current evidence:** Local terminal/browser screenshots demonstrate successful registration, patient retrieval, patient listing, patient update, and health check, as well as `400` validation, `404` unknown patient, and `409` duplicate-email responses. These are manual checks; automated test coverage is not established by the screenshots.
 
 ### 4.1 `POST /patients` — register patient (implemented/tested locally)
 
@@ -76,11 +76,26 @@ Content-Type: application/json
 }
 ```
 
-**Observed behaviour:** Creates a patient and returns a success message and patient ID. The exact complete success response shape remains to be checked against the current `app.py` implementation before final sign-off; it has not been independently reverified in this revision.
+**Observed response structure:** The successful local registration returned `message` and `patient` fields (as shown in the terminal). The precise message string and full nested object should be copied from the latest application response when documenting an exact fixture. The following is an **illustrative shape**, not a verbatim test capture:
+
+```json
+{
+  "message": "Patient registered successfully",
+  "patient": {
+    "id": 2,
+    "name": "Test Patient",
+    "email": "second.patient@example.com",
+    "phone": "555-0199"
+  }
+}
+```
+
+The patient ID and example values vary with database contents.
 
 - Success: `201 Created` (observed in local test).
 - Duplicate email: `409 Conflict` (implemented).
-- Invalid/missing fields: agree and test the precise response and validation rules.
+- Missing/blank required fields: `400 Bad Request` with `{"error": "Name, email and phone are required"}` (observed).
+- Duplicate email response: `{"error": "A patient with this email already exists"}` (observed).
 
 ### 4.2 `GET /patients/{id}` — retrieve patient (implemented/tested locally)
 
@@ -88,14 +103,16 @@ Content-Type: application/json
 GET /patients/1
 ```
 
-Example success response:
+Example success response (**includes the implemented `patient` wrapper**):
 
 ```json
 {
-  "id": 1,
-  "name": "Sarah Johnson",
-  "email": "sarah@example.com",
-  "phone": "1234567890"
+  "patient": {
+    "id": 1,
+    "name": "Sarah Johnson",
+    "email": "sarah@example.com",
+    "phone": "555-0101"
+  }
 }
 ```
 
@@ -108,7 +125,7 @@ Example success response:
 
 **Integration dependency:** Justin's Appointment Service should use this endpoint to validate patient existence. It must not query the Patient database directly.
 
-### 4.3 `GET /patients` — list patients (**planned**)
+### 4.3 `GET /patients` — list patients (implemented/tested locally)
 
 Required response shape:
 
@@ -125,7 +142,7 @@ Required response shape:
 
 - Required success: `200 OK`, empty list `[]` if none.
 
-### 4.4 `PUT /patients/{id}` — update contact details (**planned**)
+### 4.4 `PUT /patients/{id}` — update contact details (implemented/tested locally)
 
 Required full replacement request:
 
@@ -137,8 +154,22 @@ Required full replacement request:
 }
 ```
 
-- Required success: `200 OK` with updated patient object.
-- Required errors: `400` invalid input; `404` unknown patient; `409` duplicate email.
+- Observed success: `200 OK` with a `message` and a nested `patient` object. Example response shape:
+
+```json
+{
+  "message": "Patient updated successfully",
+  "patient": {
+    "id": 1,
+    "name": "Sarah Johnson",
+    "email": "sarah.new@example.com",
+    "phone": "555-0199"
+  }
+}
+```
+
+  The example values are illustrative; local tests showed an updated email and subsequent successful retrieval.
+- Observed errors: `400` missing required field (`"Name, email and phone are required"`); `404` unknown patient (`"Patient not found"`); `409` duplicate email (`"A patient with this email already exists"`).
 - **Decision:** `PUT` requires all three fields (`name`, `email`, `phone`); partial updates are not supported by this endpoint.
 
 ### 4.5 `GET /health` — health check (implemented/tested locally)
@@ -189,7 +220,7 @@ Required success response:
   "slot_id": 101,
   "doctor_id": 10,
   "status": "confirmed",
-  "notification_status": "pending"
+  "notification_status": "published"
 }
 ```
 
@@ -359,12 +390,13 @@ I have assigned these service URLs as our targets for Docker Compose and Kuberne
 **Team delivery rule:** I have established this **v1.0 baseline** so we can implement consistent interfaces. Justin and Alahi should acknowledge receipt, implement their assigned portions, and bring any infeasible requirement or incompatibility to me. I will update the contract when we agree on a change. This does not override course instructions or repository permissions.
 
 ### Remaining verification items (not design approvals)
-- [ ] I will record the exact existing `POST /patients` and `/health` response JSON and align the examples with the implementation.
-- [ ] I will implement and test `GET /patients` and `PUT /patients/{id}`.
+- [ ] Capture exact current `POST /patients` and `GET /health` JSON responses as reproducible test fixtures (the success shapes are documented; full outputs not independently transcribed).
+- [x] Implement and manually test `GET /patients` and `PUT /patients/{id}`; confirm `200`, `400`, `404`, and `409` behaviours from local screenshots.
+- [ ] Justin and Alahi review and acknowledge this contract before Issue #3 is closed.
 - [ ] Justin implements and tests the Appointment Service against the defined request/response shapes.
 - [ ] Alahi implements and tests the Notification Service and confirms SNS test-email delivery.
 - [ ] Team executes the integration scenarios in Section 8 and records evidence.
 
 ## 10. Change control
 
-**I have established Version 1.0 as our implementation baseline.** Please do not independently change endpoint paths, required fields, response schemas, status codes, service ports, or failure policies. Raise any necessary change with its impact on other services; I will review it with the affected team members and update `docs/api-contracts.md` before implementation. This contract documents **design decisions**, not completed functionality or passing integration tests.
+**Version 1.1 updates the Patient Service documentation to match the observed local implementation.** Please do not independently change endpoint paths, required fields, response schemas, status codes, service ports, or failure policies. Raise any necessary change with its impact on other services; I will review it with the affected team members and update `docs/api-contracts.md` before implementation. This contract documents **design decisions**, not completed functionality or passing integration tests.
