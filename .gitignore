@@ -1,0 +1,11 @@
+# Python cache files
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Python virtual environments
+.venv/
+venv/
+
+# Local SQLite database
+appointment-service/appointments.db
