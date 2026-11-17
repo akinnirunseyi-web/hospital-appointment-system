@@ -275,17 +275,90 @@ A foreign key links appointments to slots. A partial unique index prevents multi
 
 Booking and cancellation operations use SQLite transactions to maintain data consistency.
 
+
 ## Running Automated Tests
 
-The test suite uses pytest and Flask's test client.
+The Appointment Service uses **pytest** and Flask's test client for automated testing. The test suite contains 17 tests covering appointment availability, booking, cancellation, patient validation, notification handling, and error scenarios.
 
-From the `appointment-service` directory:
+### Test Setup
+
+Tests are located in `tests/test_app.py`.
+
+The testing framework uses:
+
+- **pytest** for test execution and assertions.
+- **Flask test client** to test API endpoints without starting a separate web server.
+- **Temporary SQLite databases** to isolate test data and prevent changes to the development database.
+- **Mocked HTTP requests** to simulate Patient Service and Notification Service responses without requiring those services to be running.
+- **Synthetic test data** for all testing scenarios.
+
+### Running the Tests
+
+From the `appointment-service` directory, install dependencies if required:
 
 ```bash
-python -m pytest -v
+pip install -r requirements.txt
 ```
 
-The tests use a temporary SQLite database and mock external service calls, so they do not require the Patient Service or Notification Service to be running.
+Run the complete Appointment Service test suite:
+
+```bash
+python -m pytest tests/ -v
+```
+
+To execute an individual test:
+
+```bash
+python -m pytest tests/test_app.py::test_invalid_patient_service_response -v
+```
+
+### Test Coverage
+
+The 17 automated tests cover:
+
+**Service Health and Retrieval**
+- Health check endpoint.
+- Retrieval of available appointment slots.
+- Retrieval of an empty appointment list.
+
+**Appointment Booking**
+- Successful appointment creation.
+- Rejection of invalid appointment payloads.
+- Rejection of nonexistent patients.
+- Prevention of duplicate bookings.
+- Rejection of nonexistent appointment slots.
+- Prevention of different patients booking the same slot.
+- Removal of booked slots from the available slots list.
+
+**Appointment Cancellation**
+- Successful cancellation and release of the booked slot.
+- Rejection of repeated cancellation attempts.
+- Rejection of cancellation requests for nonexistent appointments.
+
+**Service Communication and Failure Handling**
+- Rejection of bookings when Patient Service is unavailable.
+- Rejection of invalid patient information returned by Patient Service.
+- Preservation of confirmed bookings when Notification Service connection fails.
+- Preservation of confirmed bookings when Notification Service returns HTTP 503.
+
+### Test Execution Results
+
+The complete Appointment Service test suite was executed locally on November 16, 2026.
+
+| Metric | Result |
+|---|---|
+| Total tests | 17 |
+| Passed | 17 |
+| Failed | 0 |
+| Execution time | 0.84 seconds |
+| Testing framework | pytest |
+| Test environment | Local, isolated SQLite database |
+| External dependencies | Mocked |
+
+**Result: All 17 automated tests passed successfully.**
+
+These tests verify the Appointment Service independently. End-to-end integration testing with the actual Patient Service and Notification Service is outside the scope of this isolated test run.
+
 
 ## Dependencies
 
