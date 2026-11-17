@@ -41,5 +41,81 @@ def get_notification(notification_id):
     return jsonify(dict(record)), 200
 
 
+
+@app.post("/notifications")
+def create_notification():
+    from flask import request
+    from sns_client import publish_notification
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "Invalid JSON body"}), 400
+
+    required = ("appointment_id", "patient_id", "message")
+    if any(field not in data for field in required):
+        return jsonify({"error": "Missing required fields"}), 400
+
+    appointment_id = data["appointment_id"]
+    patient_id = data["patient_id"]
+    message = data["message"]
+
+    if (type(appointment_id) is not int or appointment_id <= 0
+            or type(patient_id) is not int or patient_id <= 0
+            or not isinstance(message, str) or not message.strip()):
+        return jsonify({"error": "Invalid notification data"}), 400
+
+    with get_connection() as connection:
+        existing = connection.execute(
+            """SELECT notification_id, appointment_id, status,
+                      sns_message_id FROM notifications
+               WHERE appointment_id = ?""",
+            (appointment_id,)
+        ).fetchone()
+
+        if existing:
+            return jsonify(dict(existing)), 200
+
+        cursor = connection.execute(
+            """INSERT INTO notifications
+               (appointment_id, patient_id, message, status)
+               VALUES (?, ?, ?, 'failed')""",
+            (appointment_id, patient_id, message)
+        )
+        notification_id = cursor.lastrowid
+
+    try:
+        sns_message_id = publish_notification(message)
+    except Exception:
+        with get_connection() as connection:
+            connection.execute(
+                """UPDATE notifications
+                   SET error_description = ?
+                   WHERE notification_id = ?""",
+                ("SNS publication failed", notification_id)
+            )
+        return jsonify({
+            "notification_id": notification_id,
+            "appointment_id": appointment_id,
+            "status": "failed",
+            "error": "SNS publication failed"
+        }), 503
+
+    with get_connection() as connection:
+        connection.execute(
+            """UPDATE notifications
+               SET status = 'published', sns_message_id = ?,
+                   error_description = NULL
+               WHERE notification_id = ?""",
+            (sns_message_id, notification_id)
+        )
+
+    return jsonify({
+        "notification_id": notification_id,
+        "appointment_id": appointment_id,
+        "status": "published",
+        "sns_message_id": sns_message_id
+    }), 201
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5003)
