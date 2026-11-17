@@ -105,24 +105,66 @@ python notification-service/app.py
 
 The service listens on port 5003.
 
+
 ## Automated Testing
 
-Run from the project root:
+The Notification Service uses pytest for automated API testing.
 
+### Testing Conventions
+
+- Tests are located in `notification-service/tests/test_app.py`.
+- Test functions use the `test_` naming convention.
+- Flask's test client is used to validate API endpoints.
+- Each test uses an isolated temporary SQLite database.
+- The database schema is initialized using the service's database module.
+- AWS SNS publishing is mocked to prevent calls to live AWS resources.
+- Tests use synthetic appointment IDs, patient IDs, and messages.
+- Tests must not depend on production data or AWS credentials.
+
+### Running Tests Locally
+
+From the project root:
+
+```bash
 python -m pytest notification-service/tests/test_app.py -v
+```
 
-The initial test suite covers:
-- Health endpoint
-- Notification listing
-- Unknown notification handling
-- Missing required fields
-- Mock SNS success
-- Mock SNS failure and persistence
-- Sequential duplicate prevention
+Alternatively, from the `notification-service` directory:
 
-Seven tests passed during local verification.
+```bash
+python -m pytest tests/test_app.py -v
+```
 
-Mock SNS tests do not require an AWS account.
+Install the dependencies before running the tests.
+
+### Test Coverage
+
+The automated test suite covers:
+
+- Health endpoint availability.
+- Empty and populated notification listings.
+- Successful notification creation and SQLite persistence.
+- Successful retrieval of an existing notification by ID.
+- HTTP 404 for nonexistent notifications.
+- HTTP 400 for missing required fields.
+- HTTP 400 for invalid appointment IDs, patient IDs, and messages.
+- Successful SNS publishing using a mock.
+- SNS publishing failures and database persistence.
+- Duplicate notification handling without repeated SNS publishing.
+
+### Local Test Results
+
+Verification date: November 17, 2026.
+
+- Total tests: 13
+- Passed: 13
+- Failed: 0
+- Execution time: 1.19 seconds
+
+All tests passed locally using isolated SQLite databases and mocked SNS dependencies.
+
+No production data, live AWS resources, or AWS credentials were required.
+
 
 ## Integration Notes
 

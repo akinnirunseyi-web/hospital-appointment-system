@@ -5,8 +5,34 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app import app
 
+import sqlite3
+import pytest
+import app as app_module
+import database
 
-def test_health_endpoint():
+
+@pytest.fixture
+def test_db(monkeypatch, tmp_path):
+    db_path = tmp_path / "notifications_test.db"
+
+    def test_connection():
+        connection = sqlite3.connect(db_path)
+        connection.row_factory = sqlite3.Row
+        return connection
+
+    monkeypatch.setattr(
+        app_module, "get_connection", test_connection
+    )
+    monkeypatch.setattr(
+        database, "get_connection", test_connection
+    )
+
+    database.init_db()
+
+    return test_connection
+
+
+def test_health_endpoint(test_db):
     client = app.test_client()
     response = client.get("/health")
 
@@ -14,22 +40,57 @@ def test_health_endpoint():
     assert response.get_json() == {"status": "healthy"}
 
 
-def test_list_notifications_endpoint():
+
+def test_list_notifications_endpoint(test_db, monkeypatch):
+    import sns_client
+
+    monkeypatch.setattr(
+        sns_client,
+        "publish_notification",
+        lambda message: "mock-sns-list-123"
+    )
+
     client = app.test_client()
+
+    # An empty database should return an empty list.
+    empty_response = client.get("/notifications")
+    assert empty_response.status_code == 200
+    assert empty_response.get_json() == []
+
+    # Create a notification.
+    created = client.post("/notifications", json={
+        "appointment_id": 506,
+        "patient_id": 1,
+        "message": "Appointment reminder"
+    })
+
+    assert created.status_code == 201
+    notification_id = created.get_json()["notification_id"]
+
+    # Verify the notification appears in the list.
     response = client.get("/notifications")
 
     assert response.status_code == 200
-    assert isinstance(response.get_json(), list)
+
+    notifications = response.get_json()
+    assert len(notifications) == 1
+
+    notification = notifications[0]
+    assert notification["notification_id"] == notification_id
+    assert notification["appointment_id"] == 506
+    assert notification["status"] == "published"
+    assert notification["sns_message_id"] == "mock-sns-list-123"
 
 
-def test_notification_not_found():
+
+def test_notification_not_found(test_db):
     client = app.test_client()
     response = client.get("/notifications/999999999")
 
     assert response.status_code == 404
 
 
-def test_create_notification_missing_fields():
+def test_create_notification_missing_fields(test_db):
     client = app.test_client()
     response = client.post("/notifications", json={})
 
@@ -37,40 +98,18 @@ def test_create_notification_missing_fields():
     assert response.get_json() == {"error": "Missing required fields"}
 
 
-def test_create_notification_mock_sns_success(monkeypatch, tmp_path):
-    import sqlite3
+
+def test_create_notification_mock_sns_success(monkeypatch, test_db):
     import sns_client
-    import app as app_module
-
-    db_path = tmp_path / "test_notifications.db"
-
-    def test_connection():
-        connection = sqlite3.connect(db_path)
-        connection.row_factory = sqlite3.Row
-        return connection
-
-    with test_connection() as connection:
-        connection.execute("""
-            CREATE TABLE notifications (
-                notification_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                appointment_id INTEGER NOT NULL UNIQUE,
-                patient_id INTEGER NOT NULL,
-                message TEXT NOT NULL,
-                status TEXT NOT NULL,
-                sns_message_id TEXT,
-                error_description TEXT,
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
 
     monkeypatch.setattr(
         sns_client,
         "publish_notification",
         lambda message: "mock-sns-message-123"
     )
-    monkeypatch.setattr(app_module, "get_connection", test_connection)
 
     client = app.test_client()
+
     response = client.post("/notifications", json={
         "appointment_id": 501,
         "patient_id": 1,
@@ -78,45 +117,38 @@ def test_create_notification_mock_sns_success(monkeypatch, tmp_path):
     })
 
     assert response.status_code == 201
-    assert response.get_json()["status"] == "published"
-    assert response.get_json()["sns_message_id"] == "mock-sns-message-123"
+
+    data = response.get_json()
+    assert data["status"] == "published"
+    assert data["sns_message_id"] == "mock-sns-message-123"
+
+    with test_db() as connection:
+        saved = connection.execute(
+            "SELECT * FROM notifications WHERE appointment_id = ?",
+            (501,)
+        ).fetchone()
+
+    assert saved is not None
+    assert saved["status"] == "published"
+    assert saved["sns_message_id"] == "mock-sns-message-123"
 
 
-def test_create_notification_mock_sns_failure(monkeypatch, tmp_path):
-    import sqlite3
+
+
+def test_create_notification_mock_sns_failure(monkeypatch, test_db):
     import sns_client
-    import app as app_module
-
-    db_path = tmp_path / "failure_test.db"
-
-    def test_connection():
-        connection = sqlite3.connect(db_path)
-        connection.row_factory = sqlite3.Row
-        return connection
-
-    with test_connection() as connection:
-        connection.execute("""
-            CREATE TABLE notifications (
-                notification_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                appointment_id INTEGER NOT NULL UNIQUE,
-                patient_id INTEGER NOT NULL,
-                message TEXT NOT NULL,
-                status TEXT NOT NULL,
-                sns_message_id TEXT,
-                error_description TEXT,
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
 
     def mock_publish_failure(message):
         raise RuntimeError("Simulated SNS failure")
 
     monkeypatch.setattr(
-        sns_client, "publish_notification", mock_publish_failure
+        sns_client,
+        "publish_notification",
+        mock_publish_failure
     )
-    monkeypatch.setattr(app_module, "get_connection", test_connection)
 
     client = app.test_client()
+
     response = client.post("/notifications", json={
         "appointment_id": 502,
         "patient_id": 1,
@@ -124,44 +156,27 @@ def test_create_notification_mock_sns_failure(monkeypatch, tmp_path):
     })
 
     assert response.status_code == 503
+
     data = response.get_json()
     assert data["status"] == "failed"
     assert data["error"] == "SNS publication failed"
 
-    with test_connection() as connection:
+    with test_db() as connection:
         saved = connection.execute(
-            "SELECT status FROM notifications WHERE appointment_id = 502"
+            "SELECT status, error_description FROM notifications "
+            "WHERE appointment_id = ?",
+            (502,)
         ).fetchone()
 
     assert saved is not None
     assert saved["status"] == "failed"
+    assert saved["error_description"] == "SNS publication failed"
 
 
-def test_duplicate_notification_does_not_republish(monkeypatch, tmp_path):
-    import sqlite3
+
+
+def test_duplicate_notification_does_not_republish(monkeypatch, test_db):
     import sns_client
-    import app as app_module
-
-    db_path = tmp_path / "duplicate_test.db"
-
-    def test_connection():
-        connection = sqlite3.connect(db_path)
-        connection.row_factory = sqlite3.Row
-        return connection
-
-    with test_connection() as connection:
-        connection.execute("""
-            CREATE TABLE notifications (
-                notification_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                appointment_id INTEGER NOT NULL UNIQUE,
-                patient_id INTEGER NOT NULL,
-                message TEXT NOT NULL,
-                status TEXT NOT NULL,
-                sns_message_id TEXT,
-                error_description TEXT,
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
 
     publish_calls = []
 
@@ -169,10 +184,12 @@ def test_duplicate_notification_does_not_republish(monkeypatch, tmp_path):
         publish_calls.append(message)
         return "mock-sns-123"
 
-    monkeypatch.setattr(sns_client, "publish_notification", mock_publish)
-    monkeypatch.setattr(app_module, "get_connection", test_connection)
+    monkeypatch.setattr(
+        sns_client, "publish_notification", mock_publish
+    )
 
     client = app.test_client()
+
     payload = {
         "appointment_id": 503,
         "patient_id": 1,
@@ -184,5 +201,110 @@ def test_duplicate_notification_does_not_republish(monkeypatch, tmp_path):
 
     assert first.status_code == 201
     assert second.status_code == 200
-    assert first.get_json()["notification_id"] == second.get_json()["notification_id"]
+
+    first_data = first.get_json()
+    second_data = second.get_json()
+
+    assert first_data["notification_id"] == second_data["notification_id"]
     assert len(publish_calls) == 1
+
+    with test_db() as connection:
+        records = connection.execute(
+            "SELECT * FROM notifications WHERE appointment_id = ?",
+            (503,)
+        ).fetchall()
+
+    assert len(records) == 1
+    assert records[0]["status"] == "published"
+
+
+def test_get_existing_notification(monkeypatch, test_db):
+    import sns_client
+
+    monkeypatch.setattr(
+        sns_client,
+        "publish_notification",
+        lambda message: "mock-sns-retrieval-123"
+    )
+
+    client = app.test_client()
+
+    # Create a notification.
+    created = client.post("/notifications", json={
+        "appointment_id": 504,
+        "patient_id": 1,
+        "message": "Appointment confirmed"
+    })
+
+    assert created.status_code == 201
+
+    notification_id = created.get_json()["notification_id"]
+
+    # Retrieve the notification by its ID.
+    response = client.get(f"/notifications/{notification_id}")
+
+    assert response.status_code == 200
+
+    data = response.get_json()
+
+    assert data["notification_id"] == notification_id
+    assert data["appointment_id"] == 504
+    assert data["status"] == "published"
+    assert data["sns_message_id"] == "mock-sns-retrieval-123"
+
+    # Verify the notification is persisted in SQLite.
+    with test_db() as connection:
+        saved = connection.execute(
+            "SELECT * FROM notifications WHERE notification_id = ?",
+            (notification_id,)
+        ).fetchone()
+
+    assert saved is not None
+    assert saved["patient_id"] == 1
+    assert saved["message"] == "Appointment confirmed"
+
+
+@pytest.mark.parametrize("payload", [
+    {
+        "appointment_id": -1,
+        "patient_id": 1,
+        "message": "Appointment confirmed"
+    },
+    {
+        "appointment_id": 505,
+        "patient_id": 0,
+        "message": "Appointment confirmed"
+    },
+    {
+        "appointment_id": 505,
+        "patient_id": 1,
+        "message": ""
+    },
+    {
+        "appointment_id": "invalid",
+        "patient_id": 1,
+        "message": "Appointment confirmed"
+    },
+    {
+        "appointment_id": 505,
+        "patient_id": 1,
+        "message": 123
+    }
+])
+def test_create_notification_invalid_data(test_db, payload):
+    client = app.test_client()
+
+    response = client.post("/notifications", json=payload)
+
+    assert response.status_code == 400
+    assert response.get_json() == {
+        "error": "Invalid notification data"
+    }
+
+    # Invalid requests must not create database records.
+    with test_db() as connection:
+        count = connection.execute(
+            "SELECT COUNT(*) FROM notifications"
+        ).fetchone()[0]
+
+    assert count == 0
