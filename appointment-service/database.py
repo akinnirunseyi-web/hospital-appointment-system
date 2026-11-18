@@ -1,10 +1,18 @@
+import os
 import sqlite3
 from pathlib import Path
 
-DATABASE = Path(__file__).parent / "appointments.db"
+DATABASE = Path(
+    os.getenv(
+        "DATABASE_PATH",
+        str(Path(__file__).parent / "appointments.db")
+    )
+)
 
 
 def get_connection():
+    DATABASE.parent.mkdir(parents=True, exist_ok=True)
+
     connection = sqlite3.connect(DATABASE, timeout=10)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
