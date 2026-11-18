@@ -106,7 +106,7 @@ Notification data: `notification_id`, `appointment_id`, `message`, `status`, `cr
 
 For SQLite on Kubernetes, use persistent volumes and avoid scaling multiple writer pods against the same SQLite file. The HPA demo should scale a stateless service or use a database design that supports concurrent replicas.
 
-## 5. Planned repository structure
+## 5. Repository structure
 
 ```text
 hospital-appointment-system/
@@ -148,7 +148,15 @@ hospital-appointment-system/
 └── README.md
 ```
 
-This is a **target structure**. The top-level folders already exist, but many service files, manifests, tests, and workflows shown above are still planned and have not been implemented. The existing `patient-service/` currently includes `app.py`, `database.py`, `requirements.txt`, and `.gitignore`.
+
+The repository structure above represents the target architecture for the completed project.
+
+The Patient, Appointment, and Notification Services have been implemented sufficiently to run together using Docker Compose. Each service includes its own Dockerfile and SQLite database configuration.
+
+The root `docker-compose.yml` and `DOCKER_SETUP.md` files are implemented and verified.
+
+Some components shown in the target structure, including Kubernetes manifests, CI/CD workflows, monitoring configurations, and additional automated tests, may still be under development or awaiting verification.
+
 
 ## 6. Getting started 
 
@@ -178,27 +186,85 @@ cd hospital-appointment-system
 
 The repository is private. Justin and Alahi must accept their collaborator invitations and authenticate using **their own GitHub accounts** before cloning.
 
+
 ### Run with Docker Compose
 
-After `docker-compose.yml`, the Dockerfiles, and service code are implemented:
+The application uses Docker Compose to run three independent Flask microservices on a shared Docker network. Each service maintains its own SQLite database using a persistent Docker volume.
+
+**Start all services:**
 
 ```bash
 docker compose up --build -d
+```
+
+**Check service health:**
+
+```bash
 docker compose ps
+```
+
+All three services should report `Up (healthy)`.
+
+| Service | Port | Health endpoint |
+|---|---|---|
+| Patient Service | 5001 | http://localhost:5001/health |
+| Appointment Service | 5002 | http://localhost:5002/health |
+| Notification Service | 5003 | http://localhost:5003/health |
+
+**View service logs:**
+
+```bash
 docker compose logs -f
 ```
 
-Stop the application:
+**Stop the application:**
 
 ```bash
 docker compose down
 ```
 
-Service ports and exact health-check URLs will be documented in `docs/deployment-guide.md` after they are finalized. Do not assume the above commands work before the corresponding files are merged.
+This stops and removes the containers while preserving the SQLite database volumes.
+
+**Important:** Running `docker compose down -v` also removes the named volumes and deletes the stored database data.
+
+The services communicate internally using Docker Compose service names:
+
+- `http://patient-service:5001`
+- `http://appointment-service:5002`
+- `http://notification-service:5003`
+
+For detailed setup instructions, environment configuration, database persistence, and troubleshooting, see [DOCKER_SETUP.md](DOCKER_SETUP.md).
+
 
 ### Test APIs
 
-Once ports are agreed, use Postman or curl to invoke the Patient, Appointment, and Notification endpoints in Section 3. The full booking flow should verify patient lookup, slot reservation, notification creation, and SNS publishing.
+
+### Test APIs
+
+The three microservices are accessible locally through the following ports:
+
+- **Patient Service:** `http://localhost:5001`
+- **Appointment Service:** `http://localhost:5002`
+- **Notification Service:** `http://localhost:5003`
+
+Verify service health using:
+
+```bash
+curl http://localhost:5001/health
+curl http://localhost:5002/health
+curl http://localhost:5003/health
+```
+
+Each service should return:
+
+```json
+{"status":"healthy"}
+```
+
+Health checks, internal service communication, and database persistence have been successfully tested using Docker Compose.
+
+Full end-to-end testing of patient registration, appointment booking, cancellation, notification creation, and AWS SNS email delivery remains to be completed or verified.
+
 
 ## 7. Amazon SNS setup (test-only)
 
@@ -254,7 +320,15 @@ Kubernetes requirements include Deployments, Services, ConfigMaps, Secrets, pers
 - [ ] Pass unit tests for each service
 - [ ] Pass inter-service integration tests
 - [ ] Pass end-to-end booking tests
-- [ ] Run all services through Docker Compose
+- [x] Run all services through Docker Compose
+- [x] Build and start all three microservices using Docker Compose
+- [x] Verify health checks for Patient, Appointment, and Notification Services
+- [x] Verify automatic connection to the shared Docker network
+- [x] Verify Appointment Service communication with Patient Service
+- [x] Verify Appointment Service communication with Notification Service
+- [x] Verify SQLite database initialization for all three services
+- [x] Verify SQLite data persistence after container recreation
+- [x] Verify successful shutdown and restart of all three services
 - [ ] Deploy all services to local Kubernetes
 - [ ] Confirm data persists after pod restarts
 - [ ] Demonstrate HPA on a safely scalable service
@@ -367,20 +441,41 @@ The assignment lists meetings in weeks 6, 7, 9, 10, 11, and 12. Coordinate the f
 | HPA not scaling | Metrics Server, CPU requests, HPA target, generated load |
 | CI/CD deployment fails | Runner access to Minikube, kubeconfig, registry access and secrets |
 
+
 ## 16. Documentation and project status
 
-Detailed instructions, API schemas, diagrams, and verified commands will be added to `docs/` as implementation progresses. Keep this README updated whenever endpoint paths, service ports, technology choices, or deployment steps change.
+Project documentation will be updated as implementation and testing progress. Detailed Docker Compose setup and troubleshooting instructions are available in [DOCKER_SETUP.md](DOCKER_SETUP.md).
 
-**Current status : Initial repository setup and Patient Service development underway.**
+### Completed and verified
 
-- **Completed:** Private shared GitHub repository created; initial folder structure (`patient-service/`, `appointment-service/`, `notification-service/`, `k8s/`, `monitoring/`, `tests/`, `docs/`, `.github/workflows/`) created; root `docker-compose.yml` placeholder added.
-- **Completed and locally verified:** Patient Service registration (`POST /patients`), lookup by ID (`GET /patients/{id}`), health endpoint (`GET /health`), and error handling for unknown patients and duplicate email registration. Patient Service changes are present on `main`.
-- **Not yet confirmed:** `GET /patients` (list patients), `PUT /patients/{id}` (update patient), automated tests, and containerized deployment.
-- **Pending:** Justin and Alahi accept their GitHub invitations; Appointment and Notification Services; AWS SNS integration; Docker Compose configuration; Kubernetes deployment; CI/CD; monitoring; integration and end-to-end testing.
+- **GitHub repository:** Private shared repository established with the agreed microservices project structure.
+- **Patient Service:** Patient registration, patient lookup by ID, health checks, and validation for duplicate email registration and nonexistent patients.
+- **Docker containerization:** Dockerfiles configured for Patient, Appointment, and Notification Services.
+- **Docker Compose (Issue #10):** Configuration implemented, reviewed, tested, and merged into `main`.
+- **Service health checks:** All three microservices successfully start and report healthy.
+- **Internal networking:** Verified communication from Appointment Service to Patient Service and Notification Service using Docker service names.
+- **Database initialization:** All three services successfully initialize their respective SQLite databases.
+- **Database persistence:** Verified that all three SQLite databases retain data after containers are stopped, removed, and recreated.
+- **Container restart:** Successfully tested a clean Docker Compose startup without manual intervention.
 
-The repository is **not yet a working integrated application**. The root `docker-compose.yml` is a placeholder and cannot start the services until configured.
+### Ongoing or pending verification
 
-**Team workflow:** Each member should create a feature branch and submit a pull request for review before merging to `main`. Branch protection is not enforced on the current private repository, so this is a team agreement rather than a technical restriction. Update milestones only after they have been verified.
+- Complete and verify the full patient registration, appointment booking, cancellation, and notification workflow.
+- Complete AWS SNS integration and verify email delivery to a confirmed test subscriber.
+- Deploy and validate the microservices using local Kubernetes (Minikube).
+- Implement and verify CI/CD automation.
+- Implement monitoring, centralized logging, and scaling demonstrations.
+- Complete unit, integration, and end-to-end testing.
+- Validate Kubernetes security controls, rolling updates, and final demonstration requirements.
+
+### Current project status
+
+The three microservices are containerized and can run together using Docker Compose. Health checks, internal networking, and SQLite database persistence have been successfully verified.
+
+Full end-to-end appointment booking, AWS SNS email delivery, Kubernetes deployment, and the remaining project requirements are still subject to implementation or verification.
+
+**Team workflow:** Contributors develop features on separate branches and submit pull requests for review before merging into `main`. Project documentation is maintained as implementation progresses.
+
 
 ---
 
