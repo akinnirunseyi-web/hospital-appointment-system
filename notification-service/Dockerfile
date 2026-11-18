@@ -8,7 +8,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app.py database.py sns_client.py ./
 
-RUN useradd --create-home appuser && \
+RUN mkdir -p /app/data && \
+    useradd --create-home appuser && \
     chown -R appuser:appuser /app
 
 USER appuser

@@ -1,4 +1,87 @@
-# Hospital Appointment Booking System
-# Docker Compose configuration
-# To be completed by Justin during integration.
-services: {}
+services:
+  patient-service:
+    build:
+      context: ./patient-service
+    ports:
+      - "5001:5001"
+    environment:
+      DATABASE_PATH: /app/data/patients.db
+    volumes:
+      - patient_data:/app/data
+    networks:
+      - hospital-network
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:5001/health', timeout=5)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  notification-service:
+    build:
+      context: ./notification-service
+    ports:
+      - "5003:5003"
+    environment:
+      DATABASE_PATH: /app/data/notifications.db
+      AWS_REGION: ${AWS_REGION:-}
+      SNS_TOPIC_ARN: ${SNS_TOPIC_ARN:-}
+    volumes:
+      - notification_data:/app/data
+    networks:
+      - hospital-network
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:5003/health', timeout=5)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  appointment-service:
+    build:
+      context: ./appointment-service
+    ports:
+      - "5002:5002"
+    environment:
+      DATABASE_PATH: /app/data/appointments.db
+      PATIENT_SERVICE_URL: http://patient-service:5001
+      NOTIFICATION_SERVICE_URL: http://notification-service:5003
+    volumes:
+      - appointment_data:/app/data
+    networks:
+      - hospital-network
+    depends_on:
+      patient-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:5002/health', timeout=5)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  patient_data:
+  appointment_data:
+  notification_data:
+
+networks:
+  hospital-network:
+    driver: bridge

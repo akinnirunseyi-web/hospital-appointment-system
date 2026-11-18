@@ -1,10 +1,17 @@
-
+import os
 import sqlite3
 from pathlib import Path
 
-DATABASE = Path(__file__).parent / "patients.db"
+DATABASE = Path(
+    os.getenv(
+        "DATABASE_PATH",
+        str(Path(__file__).parent / "patients.db")
+    )
+)
 
 def get_connection():
+    DATABASE.parent.mkdir(parents=True, exist_ok=True)
+
     connection = sqlite3.connect(DATABASE)
     connection.row_factory = sqlite3.Row
     return connection
