@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: notification-service
-          image: hospital-notification:latest
+          image: hospital-notification-service:latest
           imagePullPolicy: Never
           ports:
             - containerPort: 5003
