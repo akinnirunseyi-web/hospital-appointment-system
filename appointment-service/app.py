@@ -220,7 +220,16 @@ def create_appointment():
         )
 
         if 200 <= notification_response.status_code < 300:
-            notification_status = "published"
+            try:
+                notification_data = notification_response.json()
+            except (ValueError, AttributeError):
+                notification_data = {}
+
+            if (
+                isinstance(notification_data, dict)
+                and notification_data.get("status") == "published"
+            ):
+                notification_status = "published"
 
     except requests.RequestException:
         app.logger.warning(
