@@ -216,3 +216,107 @@ Run the unit test suites:
 The local three-service booking workflow has been implemented and tested through Docker Compose. The automated unit tests and the documented integration checks passed.
 
 The AWS SNS publishing and email-delivery acceptance checks remain outstanding and must be completed before Issue #12 can be declared fully complete.
+
+## 10. Additional integration verification - 22 November 2026
+
+**Branch:** review/issue-12-combined
+**Environment:** Windows, PowerShell, Docker Desktop, Docker Compose
+
+### 10.1 Automated test results
+
+All three microservice test suites passed:
+
+| Service | Passed |
+|---|---:|
+| Patient Service | 12 |
+| Appointment Service | 18 |
+| Notification Service | 18 |
+| **Total** | **48** |
+
+The earlier 44-test result in Section 4 represents the original
+19 November verification. The updated total is 48 passing tests.
+
+### 10.2 Docker Compose verification
+
+All three services were running and healthy:
+
+- Patient Service: port 5001
+- Appointment Service: port 5002
+- Notification Service: port 5003
+
+### 10.3 Appointment booking verification
+
+A synthetic patient was registered successfully:
+
+- Patient ID: 1
+- Name: Integration Test Patient
+- Email: integration.test@example.com
+
+An appointment was booked successfully:
+
+- Appointment ID: 1
+- Patient ID: 1
+- Doctor ID: 10
+- Slot ID: 101
+- Appointment status: confirmed
+- Notification status: failed
+
+The booking remained confirmed despite notification failure.
+
+### 10.4 Duplicate-booking verification
+
+After booking Slot 101, the available-slot count decreased
+from five to four.
+
+A second booking attempt for Slot 101 returned HTTP 409:
+
+    {"error":"Appointment slot is already booked"}
+
+The duplicate booking was rejected.
+
+### 10.5 Notification failure and retry verification
+
+The Notification Service received the booking notification,
+but returned HTTP 503 because SNS publishing was unavailable.
+
+The stored notification contained:
+
+- Notification ID: 1
+- Appointment ID: 1
+- Status: failed
+- SNS Message ID: null
+
+An explicit retry returned HTTP 503 and reused Notification ID 1.
+
+A subsequent GET /notifications confirmed that only one
+notification record existed. No duplicate record was created.
+
+### 10.6 AWS SNS configuration and outstanding work
+
+The local Docker environment did not have AWS_REGION,
+SNS_TOPIC_ARN, or AWS credentials configured.
+
+AWS SNS publishing and actual email delivery could not be
+verified in this environment.
+
+Alahi has access to the AWS environment used for SNS testing.
+The remaining acceptance checks require coordinated testing
+using appropriately authorized AWS access:
+
+1. Configure the Notification Service for the existing SNS topic.
+2. Successfully publish an appointment confirmation.
+3. Verify that a confirmed subscriber receives the email.
+4. Record the successful SNS Message ID and test evidence.
+
+Credentials and secrets must not be committed to Git.
+
+### 10.7 Verification conclusion
+
+The local appointment booking workflow, patient validation,
+duplicate-booking prevention, notification failure handling,
+and notification retry behaviour were verified successfully.
+
+All 48 automated tests passed.
+
+Issue #12 remains pending successful SNS publishing, email
+delivery verification, and final pull request review.
