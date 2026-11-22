@@ -177,5 +177,20 @@ not modify the Appointment Service database.
 Within Kubernetes, the service will be reachable through
 the internal DNS name notification-service.
 
-Real SNS delivery, Docker integration and Kubernetes
-deployment will be verified in later project stages.
+Real SNS delivery has been verified. Docker integration
+and Kubernetes deployment remain pending.
+
+### Real Amazon SNS Integration Test — November 20, 2026
+
+Real Amazon SNS integration was successfully tested using an AWS Academy Learner Lab account.
+
+- Created the SNS Standard topic `hospital-appointment-notifications` in `us-east-1`.
+- Configured and confirmed an email subscription.
+- Successfully published notifications using AWS CLI and the Python `boto3` SNS client.
+- Tested the Flask `POST /notifications` endpoint using synthetic appointment and patient IDs.
+- Flask returned HTTP `201 Created`, notification status `published`, and an SNS Message ID.
+- Confirmed receipt of the notification email in Gmail.
+- All 13 automated tests passed using mocked SNS dependencies.
+- AWS credentials were kept outside the Git repository.
+
+**Result:** Real SNS publishing and email delivery were verified successfully. Docker integration and Kubernetes deployment remain pending.
