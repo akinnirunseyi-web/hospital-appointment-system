@@ -63,3 +63,76 @@ Successful SNS email delivery is not required.
 November 22, 2026:
 
 6 tests passed in 39.25 seconds.
+
+
+## Final Integration Test Execution Report
+
+### Test Environment
+
+- Test framework: pytest 9.2.0
+- Python version: 3.14.5
+- Platform: Windows
+- Environment: Docker Compose
+- Docker project: hospital-integration-test
+- Services: Patient, Appointment and Notification
+
+### Test Scenarios and Results
+
+| Test Scenario | Result |
+|---|---|
+| Patient registration and appointment booking | PASSED |
+| Duplicate appointment booking prevention | PASSED |
+| Nonexistent patient booking rejection | PASSED |
+| Appointment and Notification Service integration | PASSED |
+| Patient Service outage and recovery | PASSED |
+| Notification Service outage and data consistency | PASSED |
+
+### Execution Results
+
+First verification run:
+- Tests executed: 6
+- Passed: 6
+- Failed: 0
+- Duration: 40.73 seconds
+
+Second verification run:
+- Tests executed: 6
+- Passed: 6
+- Failed: 0
+- Duration: 34.39 seconds
+
+### Repeatability Verification
+
+The integration test suite was executed twice consecutively
+without resetting the Docker Compose environment.
+
+All six tests passed in both executions.
+
+The duplicate-booking test creates its own patient and appointment,
+verifies that a second booking for the same slot is rejected,
+and cancels the original appointment during cleanup.
+
+### Defects and Observations
+
+No test failures or confirmed application defects were identified
+during the final verification runs.
+
+The local Docker environment may report failed AWS SNS publication
+because valid AWS credentials are not configured in that environment.
+This is an environment limitation, not a confirmed application defect.
+
+The notification failure scenarios verify that appointments remain
+confirmed even when notification delivery is unsuccessful.
+
+Outstanding confirmed defects: None identified during these test runs.
+
+### Acceptance Criteria Verification
+
+- Primary booking workflow: PASSED
+- Positive and negative scenarios: PASSED
+- Duplicate-booking prevention: PASSED
+- Cross-service communication: PASSED
+- Service outage and failure handling: PASSED
+- Docker Compose test execution: PASSED
+- Test results and defect documentation: COMPLETE
+- Pull request review: PENDING

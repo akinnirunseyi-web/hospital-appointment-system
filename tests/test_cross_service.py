@@ -71,50 +71,78 @@ def test_patient_registration_and_appointment_booking():
             assert cancel_response.status_code == 200
 
 
+
 def test_duplicate_appointment_booking_is_rejected():
-    appointments_response = requests.get(
-        f"{APPOINTMENT_URL}/appointments",
-        timeout=10,
-    )
-
-    assert appointments_response.status_code == 200
-
-    confirmed = [
-        item for item in appointments_response.json()
-        if item["status"] == "confirmed"
-    ]
-
-    if not confirmed:
-        pytest.skip("No confirmed appointment exists to test duplication")
-
-    existing_appointment = confirmed[0]
-
-    response = requests.post(
-        f"{APPOINTMENT_URL}/appointments",
+    # Register a unique patient for this test.
+    patient_response = requests.post(
+        f"{PATIENT_URL}/patients",
         json={
-            "patient_id": existing_appointment["patient_id"],
-            "slot_id": existing_appointment["slot_id"],
+            "name": "Duplicate Booking Test Patient",
+            "email": f"duplicate-{uuid.uuid4().hex}@example.com",
+            "phone": "555-0103",
         },
-        timeout=15,
-    )
-
-    assert response.status_code == 409
-    assert response.json()["error"] == "Appointment slot is already booked"
-
-    after_response = requests.get(
-        f"{APPOINTMENT_URL}/appointments",
         timeout=10,
     )
+    assert patient_response.status_code == 201
+    patient_id = patient_response.json()["patient"]["id"]
 
-    assert after_response.status_code == 200
+    # Find an available appointment slot.
+    slots_response = requests.get(
+        f"{APPOINTMENT_URL}/slots", timeout=10
+    )
+    assert slots_response.status_code == 200
+    slots = slots_response.json()
+    assert slots, "No available appointment slots"
 
-    matching = [
-        item for item in after_response.json()
-        if item["slot_id"] == existing_appointment["slot_id"]
-        and item["status"] == "confirmed"
-    ]
+    slot_id = slots[0]["slot_id"]
+    appointment_id = None
 
-    assert len(matching) == 1
+    try:
+        # First booking should succeed.
+        first_response = requests.post(
+            f"{APPOINTMENT_URL}/appointments",
+            json={"patient_id": patient_id, "slot_id": slot_id},
+            timeout=15,
+        )
+        assert first_response.status_code == 201
+        appointment_id = first_response.json()["appointment_id"]
+
+        # Second booking for the same slot must fail.
+        duplicate_response = requests.post(
+            f"{APPOINTMENT_URL}/appointments",
+            json={"patient_id": patient_id, "slot_id": slot_id},
+            timeout=15,
+        )
+        assert duplicate_response.status_code == 409
+        assert (
+            duplicate_response.json()["error"]
+            == "Appointment slot is already booked"
+        )
+
+        # Verify there is only one confirmed booking for the slot.
+        appointments_response = requests.get(
+            f"{APPOINTMENT_URL}/appointments", timeout=10
+        )
+        assert appointments_response.status_code == 200
+
+        matching = [
+            item for item in appointments_response.json()
+            if item["slot_id"] == slot_id
+            and item["status"] == "confirmed"
+        ]
+        assert len(matching) == 1
+        assert matching[0]["appointment_id"] == appointment_id
+
+    finally:
+        # Release the slot for future test runs.
+        if appointment_id is not None:
+            cancel_response = requests.patch(
+                f"{APPOINTMENT_URL}/appointments/"
+                f"{appointment_id}/cancel",
+                timeout=10,
+            )
+            assert cancel_response.status_code == 200
+
 
 def test_nonexistent_patient_booking_is_rejected():
     before_response = requests.get(
