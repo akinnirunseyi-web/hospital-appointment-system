@@ -39,8 +39,20 @@ def mock_valid_patient(monkeypatch, service):
     )
 
 
-def mock_notification(monkeypatch, service, status_code=201):
-    response = SimpleNamespace(status_code=status_code)
+def mock_notification(
+    monkeypatch, service, status_code=201, body=None
+):
+    if body is None:
+        body = (
+            {"status": "published"}
+            if 200 <= status_code < 300
+            else {"status": "failed"}
+        )
+
+    response = SimpleNamespace(
+        status_code=status_code,
+        json=lambda: body
+    )
 
     monkeypatch.setattr(
         service.requests,
@@ -428,3 +440,32 @@ def test_notification_http_503_does_not_cancel_booking(
     # Verify the booked slot is no longer available.
     slots = client.get("/slots").get_json()
     assert not any(slot["slot_id"] == 101 for slot in slots)
+
+
+def test_notification_http_200_failed_body_reports_failure(
+    client, service, monkeypatch
+):
+    mock_valid_patient(monkeypatch, service)
+
+    mock_notification(
+        monkeypatch,
+        service,
+        status_code=200,
+        body={"status": "failed"}
+    )
+
+    response = client.post(
+        "/appointments",
+        json={"patient_id": 1, "slot_id": 101}
+    )
+
+    assert response.status_code == 201
+
+    result = response.get_json()
+    assert result["status"] == "confirmed"
+    assert result["notification_status"] == "failed"
+
+    appointments = client.get("/appointments").get_json()
+
+    assert len(appointments) == 1
+    assert appointments[0]["status"] == "confirmed"

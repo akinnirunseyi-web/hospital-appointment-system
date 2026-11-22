@@ -65,35 +65,53 @@ def create_notification():
             or not isinstance(message, str) or not message.strip()):
         return jsonify({"error": "Invalid notification data"}), 400
 
+    is_retry = False
+
     with get_connection() as connection:
         existing = connection.execute(
-            """SELECT notification_id, appointment_id, status,
-                      sns_message_id FROM notifications
+            """SELECT notification_id, appointment_id, patient_id,
+                      message, status, sns_message_id
+               FROM notifications
                WHERE appointment_id = ?""",
             (appointment_id,)
         ).fetchone()
 
         if existing:
-            return jsonify(dict(existing)), 200
+            if existing["status"] == "published":
+                return jsonify({
+                    "notification_id": existing["notification_id"],
+                    "appointment_id": existing["appointment_id"],
+                    "status": "published",
+                    "sns_message_id": existing["sns_message_id"]
+                }), 200
 
-        cursor = connection.execute(
-            """INSERT INTO notifications
-               (appointment_id, patient_id, message, status)
-               VALUES (?, ?, ?, 'failed')""",
-            (appointment_id, patient_id, message)
-        )
-        notification_id = cursor.lastrowid
+            notification_id = existing["notification_id"]
+            message = existing["message"]
+            is_retry = True
+
+        else:
+            cursor = connection.execute(
+                """INSERT INTO notifications
+                   (appointment_id, patient_id, message, status)
+                   VALUES (?, ?, ?, 'failed')""",
+                (appointment_id, patient_id, message)
+            )
+            notification_id = cursor.lastrowid
 
     try:
         sns_message_id = publish_notification(message)
+
     except Exception:
         with get_connection() as connection:
             connection.execute(
                 """UPDATE notifications
-                   SET error_description = ?
+                   SET status = 'failed',
+                       sns_message_id = NULL,
+                       error_description = ?
                    WHERE notification_id = ?""",
                 ("SNS publication failed", notification_id)
             )
+
         return jsonify({
             "notification_id": notification_id,
             "appointment_id": appointment_id,
@@ -104,7 +122,8 @@ def create_notification():
     with get_connection() as connection:
         connection.execute(
             """UPDATE notifications
-               SET status = 'published', sns_message_id = ?,
+               SET status = 'published',
+                   sns_message_id = ?,
                    error_description = NULL
                WHERE notification_id = ?""",
             (sns_message_id, notification_id)
@@ -115,7 +134,8 @@ def create_notification():
         "appointment_id": appointment_id,
         "status": "published",
         "sns_message_id": sns_message_id
-    }), 201
+    }), 200 if is_retry else 201
+
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5003)
