@@ -320,3 +320,96 @@ All 48 automated tests passed.
 
 Issue #12 remains pending successful SNS publishing, email
 delivery verification, and final pull request review.
+
+## 11. Successful AWS SNS end-to-end verification - 22 November 2026
+
+**Environment:** AWS EC2, Docker Compose, AWS Academy LabRole
+**Tester:** Alahi
+**Branch under review:** feature/issue-12-final-integration
+
+### 11.1 Environment and service verification
+
+All three microservices were deployed using Docker Compose on AWS EC2:
+
+- Patient Service
+- Appointment Service
+- Notification Service
+
+All three containers were reported healthy.
+
+### 11.2 Successful appointment booking
+
+A synthetic patient was registered successfully.
+
+A booking was submitted through Appointment Service using
+patient ID 1 and slot ID 102.
+
+Observed appointment response:
+
+    {
+      "appointment_id": 2,
+      "doctor_id": 10,
+      "notification_status": "published",
+      "patient_id": 1,
+      "slot_id": 102,
+      "status": "confirmed"
+    }
+
+This confirms successful appointment creation and a published
+notification status reported by Appointment Service.
+
+### 11.3 AWS SNS publishing and email delivery
+
+Notification Service successfully published a test message
+to Amazon SNS.
+
+Observed SNS Message ID from the direct publish test:
+
+    4f777fbf-69c3-5c29-a956-1cc225afc2b3
+
+The confirmed Gmail subscriber also received an appointment
+confirmation email for Appointment ID 2.
+
+The email confirmed the appointment scheduled for
+2026-12-01T15:00:00Z.
+
+The SNS Message ID associated specifically with Appointment ID 2
+has not yet been captured in the provided evidence.
+
+### 11.4 AWS permissions resolution
+
+Earlier local integration testing could not publish to SNS.
+
+An AWS Academy environment also reported explicit IAM
+permission denials for SNS operations.
+
+The successful verification was performed on AWS EC2 using
+Docker Compose and an authorized LabRole.
+
+No AWS credentials or secrets are included in this document.
+
+### 11.5 Final verification status
+
+| Acceptance check | Result |
+|---|---|
+| Patient registration | Passed |
+| Appointment creation | Passed |
+| Docker Compose deployment | Passed |
+| Appointment-to-Notification integration | Passed |
+| Successful SNS publishing | Passed |
+| Actual confirmation email delivery | Passed |
+| Automated service tests (48) | Passed |
+| Final pull request review | Pending |
+
+### 11.6 Conclusion
+
+The complete appointment booking workflow was successfully
+verified using AWS EC2, Docker Compose and Amazon SNS.
+
+The earlier SNS configuration limitation has been resolved
+for the tested EC2 environment.
+
+Issue #12 technical integration acceptance checks are
+satisfied based on the available test evidence.
+
+Final pull request review and approval remain outstanding.
