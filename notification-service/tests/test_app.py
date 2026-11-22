@@ -308,3 +308,55 @@ def test_create_notification_invalid_data(test_db, payload):
         ).fetchone()[0]
 
     assert count == 0
+
+
+def test_failed_notification_can_be_retried(monkeypatch, test_db):
+    import sns_client
+
+    publish_calls = []
+
+    def mock_publish(message):
+        publish_calls.append(message)
+
+        if len(publish_calls) == 1:
+            raise RuntimeError("Simulated SNS failure")
+
+        return "mock-sns-retry-123"
+
+    monkeypatch.setattr(
+        sns_client,
+        "publish_notification",
+        mock_publish
+    )
+
+    client = app.test_client()
+
+    payload = {
+        "appointment_id": 507,
+        "patient_id": 1,
+        "message": "Appointment confirmation"
+    }
+
+    first = client.post("/notifications", json=payload)
+
+    assert first.status_code == 503
+    assert first.get_json()["status"] == "failed"
+
+    second = client.post("/notifications", json=payload)
+
+    assert second.status_code == 200
+    assert second.get_json()["status"] == "published"
+    assert second.get_json()["sns_message_id"] == "mock-sns-retry-123"
+
+    assert len(publish_calls) == 2
+
+    with test_db() as connection:
+        saved = connection.execute(
+            "SELECT status, sns_message_id, error_description "
+            "FROM notifications WHERE appointment_id = ?",
+            (507,)
+        ).fetchone()
+
+    assert saved["status"] == "published"
+    assert saved["sns_message_id"] == "mock-sns-retry-123"
+    assert saved["error_description"] is None
