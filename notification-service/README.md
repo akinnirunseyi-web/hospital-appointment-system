@@ -190,7 +190,7 @@ Real Amazon SNS integration was successfully tested using an AWS Academy Learner
 - Tested the Flask `POST /notifications` endpoint using synthetic appointment and patient IDs.
 - Flask returned HTTP `201 Created`, notification status `published`, and an SNS Message ID.
 - Confirmed receipt of the notification email in Gmail.
-- All 13 automated tests passed using mocked SNS dependencies.
+- All 17 automated tests passed using mocked SNS dependencies.
 - AWS credentials were kept outside the Git repository.
 
 **Result:** Real SNS publishing and email delivery were verified successfully. Docker integration and Kubernetes deployment remain pending.
