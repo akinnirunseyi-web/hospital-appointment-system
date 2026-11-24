@@ -3,6 +3,8 @@ kind: Deployment
 metadata:
   name: notification-service
   namespace: hospital-app
+  labels:
+    app: notification-service
 spec:
   replicas: 1
   selector:
@@ -19,3 +21,35 @@ spec:
           imagePullPolicy: Never
           ports:
             - containerPort: 5003
+          env:
+            - name: DATABASE_PATH
+              valueFrom:
+                configMapKeyRef:
+                  name: hospital-app-config
+                  key: NOTIFICATION_DATABASE_PATH
+          # AWS SNS non-secret configuration
+          envFrom:
+            - configMapRef:
+                name: hospital-app-config
+            - secretRef:
+                  name: aws-sns-credentials
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5003
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5003
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          volumeMounts:
+            - name: notification-storage
+              mountPath: /app/data
+      volumes:
+        - name: notification-storage
+          persistentVolumeClaim:
+            claimName: notification-data
+

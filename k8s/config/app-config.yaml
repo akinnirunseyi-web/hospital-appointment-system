@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hospital-app-config
+  namespace: hospital-app
+data:
+  PATIENT_DATABASE_PATH: /app/data/patients.db
+  APPOINTMENT_DATABASE_PATH: /app/data/appointments.db
+  NOTIFICATION_DATABASE_PATH: /app/data/notifications.db
+  PATIENT_SERVICE_URL: http://patient-service:5001
+  NOTIFICATION_SERVICE_URL: http://notification-service:5003
+  AWS_REGION: us-east-1
+  SNS_TOPIC_ARN: arn:aws:sns:us-east-1:537557749045:hospital-appointment-notifications
