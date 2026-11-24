@@ -337,3 +337,109 @@ was successfully demonstrated.
     expires.
 -   Use appropriate production-grade secret management and encryption
     for production deployments.
+
+## Kubernetes Resource Management and Autoscaling
+### Resource Requests and Limits
+
+CPU and memory requests and limits have been configured for the Patient, Appointment, and Notification Services.
+
+| Resource | Request | Limit |
+|---|---|---|
+| CPU | 100m | 500m |
+| Memory | 128Mi | 256Mi |
+
+Resource requests help Kubernetes allocate sufficient resources when scheduling pods, while resource limits prevent containers from exceeding their configured CPU and memory allocations.
+
+Each hospital microservice is configured with one replica because the application uses SQLite databases with persistent storage. Horizontal autoscaling is therefore demonstrated separately using a stateless application.
+
+### Metrics Server
+
+The Minikube Metrics Server addon provides CPU and memory utilization metrics for Kubernetes workloads.
+
+These metrics are required for CPU-based Horizontal Pod Autoscaling.
+
+Enable the Metrics Server:
+
+```bash
+minikube addons enable metrics-server
+```
+
+Verify that resource metrics are available:
+
+```bash
+kubectl top pods -n hospital-app
+```
+
+The Metrics Server was enabled and successfully provided CPU utilization data during autoscaling testing.
+
+### Horizontal Pod Autoscaler (HPA)
+
+A separate stateless application, `hpa-demo`, is used to demonstrate CPU-based horizontal autoscaling without affecting the three hospital microservices.
+
+The autoscaling manifests are located in `k8s/autoscaling/`:
+
+- `hpa-demo-deployment.yaml`
+- `hpa-demo-service.yaml`
+- `hpa-demo-hpa.yaml`
+
+The HPA uses the following configuration:
+
+| Setting | Value |
+|---|---|
+| Target Deployment | hpa-demo |
+| Minimum Replicas | 1 |
+| Maximum Replicas | 3 |
+| Target CPU Utilization | 50% |
+
+Apply the autoscaling manifests:
+
+```bash
+kubectl apply -f k8s/autoscaling/
+```
+
+Verify the HPA:
+
+```bash
+kubectl get hpa -n hospital-app
+```
+
+The HPA automatically adjusts the number of demo pods based on CPU utilization reported by the Metrics Server.
+
+
+### Autoscaling Load Test
+
+A temporary BusyBox pod was used to generate continuous HTTP requests against the internal `hpa-demo` Service.
+
+Start the load generator:
+
+```bash
+kubectl run hpa-load-generator -n hospital-app --image=busybox:1.36 --restart=Never -- /bin/sh -c "while true; do wget -q -O /dev/null http://hpa-demo; done"
+```
+
+Monitor the Horizontal Pod Autoscaler:
+
+```bash
+kubectl get hpa -n hospital-app --watch
+```
+
+Stop the load generator:
+
+```bash
+kubectl delete pod hpa-load-generator -n hospital-app
+```
+
+### Autoscaling Test Results — November 24, 2026
+
+| Test Stage | CPU Utilization | Replicas |
+|---|---|---|
+| Before load | 1% | 1 |
+| During load | 423% | 1 initially, then 3 |
+| After load | 1% | 1 |
+
+During the load test, CPU utilization increased above the configured 50% target. Kubernetes automatically scaled the `hpa-demo` deployment from one replica to three replicas.
+
+After the load generator was deleted, CPU utilization decreased to 1%. Following the scale-down stabilization period, Kubernetes automatically reduced the deployment to one replica.
+
+**Result: PASS — Automatic scale-up and scale-down were successfully demonstrated.**
+
+The Patient, Appointment, and Notification Services remained configured with one replica each to preserve their SQLite-based storage architecture.
