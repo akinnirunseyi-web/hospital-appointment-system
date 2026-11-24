@@ -443,3 +443,31 @@ After the load generator was deleted, CPU utilization decreased to 1%. Following
 **Result: PASS — Automatic scale-up and scale-down were successfully demonstrated.**
 
 The Patient, Appointment, and Notification Services remained configured with one replica each to preserve their SQLite-based storage architecture.
+
+### SQLite Database Integrity Verification
+
+Following the autoscaling demonstration, the Patient, Appointment, and Notification Services were verified to be running with one replica each.
+
+SQLite integrity checks were performed against all three databases using `PRAGMA integrity_check`.
+
+| Service | Database | Integrity Check |
+|---|---|---|
+| Patient | patients.db | PASS |
+| Appointment | appointments.db | PASS |
+| Notification | notifications.db | PASS |
+
+All three databases returned `ok`, confirming that the database files were accessible and passed SQLite integrity checks after autoscaling testing.
+
+### Production Deployment Recommendations
+
+The current architecture uses SQLite databases with persistent storage. The three hospital microservices should remain at one replica each because the current database architecture is not designed for concurrent access from multiple application replicas.
+
+For production deployment, the following improvements are recommended:
+
+- Migrate from SQLite to a production-grade database such as PostgreSQL to support concurrent application replicas.
+- Configure database backups, recovery procedures, and persistent storage monitoring.
+- Enable HPA for the hospital microservices only after validating database concurrency, application behaviour, and readiness for horizontal scaling.
+- Adjust CPU and memory requests, limits, and autoscaling thresholds based on production performance testing.
+- Implement centralized monitoring, logging, and alerting for resource utilization and scaling events.
+
+The separate stateless `hpa-demo` deployment demonstrates Kubernetes autoscaling without introducing additional replicas of the SQLite-backed hospital services.
