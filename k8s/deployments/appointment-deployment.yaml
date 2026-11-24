@@ -19,6 +19,13 @@ spec:
         - name: appointment-service
           image: hospital-appointment-service:latest
           imagePullPolicy: Never
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
           ports:
             - containerPort: 5002
           env:
@@ -56,5 +63,7 @@ spec:
         - name: appointment-storage
           persistentVolumeClaim:
             claimName: appointment-data
+
+
 
 
