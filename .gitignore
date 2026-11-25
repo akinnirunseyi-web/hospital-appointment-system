@@ -9,3 +9,14 @@ venv/
 
 # Local SQLite database
 appointment-service/appointments.db
+
+# Sensitive credentials and local configuration
+.env
+.env.*
+!.env.example
+.aws/
+credentials
+aws-credentials*
+aws-sns-credentials.yaml
+aws-sns-credentials.yml
+docker-compose.aws.override.yml
