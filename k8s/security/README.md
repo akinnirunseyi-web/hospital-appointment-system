@@ -66,3 +66,103 @@ services and deployment manifests.
   using deployment patches to preserve existing databases.
 - The credential scan was not a complete Git history audit.
 - Pull request review is required before merging.
+
+## Final Review Verification
+
+Date: November 25, 2026
+
+### Deployment Rollout
+
+    for service in patient appointment notification; do
+      kubectl rollout status deployment/${service}-service -n hospital-app --timeout=120s
+    done
+
+Result: All three deployments successfully rolled out.
+
+### Health Checks
+
+    kubectl exec -n hospital-app deployment/appointment-service -- python -c "import urllib.request; print(urllib.request.urlopen('http://patient-service:5001/health', timeout=5).read().decode()); print(urllib.request.urlopen('http://localhost:5002/health', timeout=5).read().decode()); print(urllib.request.urlopen('http://notification-service:5003/health', timeout=5).read().decode())"
+
+Result: All three services returned {"status":"healthy"}.
+
+### Database Verification
+
+    for service in patient appointment notification; do
+      kubectl exec -n hospital-app deployment/${service}-service -- python -c "import sqlite3, os; c=sqlite3.connect('file:'+os.environ['DATABASE_PATH']+'?mode=ro', uri=True); print('Integrity:', c.execute('PRAGMA integrity_check').fetchone()[0]); print('Tables:', c.execute(\"SELECT name FROM sqlite_master WHERE type='table'\").fetchall()); c.close()"
+    done
+
+    for service in patient appointment notification; do
+      kubectl exec -n hospital-app deployment/${service}-service -- python -c "import sqlite3, os; c=sqlite3.connect('file:'+os.environ['DATABASE_PATH']+'?mode=rw', uri=True); c.execute('BEGIN IMMEDIATE'); c.rollback(); c.close(); print('Write transaction: PASS')"
+    done
+
+| Service | Integrity | Application Tables | Write Transaction |
+|---|---|---|---|
+| Patient | ok | patients | PASS |
+| Appointment | ok | slots, appointments | PASS |
+| Notification | ok | notifications | PASS |
+
+No existing records were modified.
+These tests verify SQLite integrity, schema access and
+write transaction access, not full application-level CRUD.
+
+### RBAC Verification
+
+    for service in patient appointment notification; do
+      kubectl auth can-i get secrets --as="system:serviceaccount:hospital-app:${service}-service-sa" -n hospital-app
+    done
+
+Result: All three returned "no" during initial security testing.
+
+### NetworkPolicy Verification
+
+Permitted communication:
+
+    kubectl exec -n hospital-app deployment/appointment-service -- python -c "import urllib.request; print(urllib.request.urlopen('http://patient-service:5001/health', timeout=5).read().decode()); print(urllib.request.urlopen('http://notification-service:5003/health', timeout=5).read().decode())"
+
+Result: Both services returned healthy responses.
+
+Denied communication:
+
+    kubectl exec -n hospital-app deployment/patient-service -- python -c "import urllib.request; print(urllib.request.urlopen('http://notification-service:5003/health', timeout=5).read().decode())"
+
+Result: Request timed out during initial security testing,
+demonstrating enforcement of the tested ingress policy.
+
+### Runtime Security Verification
+
+    for service in patient appointment notification; do
+      kubectl exec -n hospital-app deployment/${service}-service -- id
+      kubectl exec -n hospital-app deployment/${service}-service -- grep -E 'CapEff|NoNewPrivs|Seccomp:' /proc/1/status
+    done
+
+Previously verified results for all three containers:
+
+- UID/GID: 1000
+- CapEff: 0000000000000000
+- NoNewPrivs: 1
+- Seccomp: 2
+
+### PVC Naming Clarification
+
+The existing local Minikube environment contained:
+
+- patient-pvc
+- appointment-pvc
+- notification-pvc
+
+The repository manifests define:
+
+- patient-data
+- appointment-data
+- notification-data
+
+The local PVCs predated the security implementation.
+Deployment patches were used to preserve existing
+database volumes without deleting or recreating them.
+
+The repository manifests remain the canonical configuration
+for fresh deployments. No PVC naming changes were introduced
+by Issue #17.
+
+All three existing PVCs were Bound, and all three
+databases passed integrity and write transaction tests.
