@@ -436,6 +436,14 @@ and pushes to `main`. It runs unit tests for the Patient, Appointment, and
 Notification services, runs cross-service integration tests with Docker
 Compose, and builds a Docker image for each service.
 
+CI tags each image as `hospital-<service>:<commit-sha>` and builds it on the
+GitHub Actions runner without pushing it to a registry. For Minikube, build
+the images locally with the `:latest` tags listed in the deployment guide.
+
+The workflow uses GitHub's read-only repository token for checkout and
+requires no repository secrets. A failed test or Docker build fails its
+job. Other services in the same matrix can finish and report their results.
+
 Deployment to Minikube is a manual step. Follow the
 [Minikube deployment guide](k8s/README.md) to build and load the images,
 apply the Kubernetes manifests, and verify the services on your local cluster.
