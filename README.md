@@ -429,6 +429,17 @@ The assignment lists meetings in weeks 6, 7, 9, 10, 11, and 12. Coordinate the f
 6. **Alahi:** Show Kubernetes pods, Services, scaling, metrics, and centralized logs.
 7. **All:** Demonstrate tests, rolling update, security controls, and lessons learned.
 
+## CI/CD and local deployment
+
+The [GitHub Actions workflow](.github/workflows/ci.yml) runs on pull requests
+and pushes to `main`. It runs unit tests for the Patient, Appointment, and
+Notification services, runs cross-service integration tests with Docker
+Compose, and builds a Docker image for each service.
+
+Deployment to Minikube is a manual step. Follow the
+[Minikube deployment guide](k8s/README.md) to build and load the images,
+apply the Kubernetes manifests, and verify the services on your local cluster.
+
 ## 15. Troubleshooting pointers
 
 | Symptom | First checks |
@@ -439,7 +450,8 @@ The assignment lists meetings in weeks 6, 7, 9, 10, 11, and 12. Coordinate the f
 | Booking duplicates | Database uniqueness/transaction logic, concurrent requests |
 | SNS email missing | Subscription confirmed, topic ARN/region, IAM permission, publish response |
 | HPA not scaling | Metrics Server, CPU requests, HPA target, generated load |
-| CI/CD deployment fails | Runner access to Minikube, kubeconfig, registry access and secrets |
+| GitHub Actions check fails | Open the failed job in the Actions tab and review its logs. |
+| Local Minikube deployment fails | Check the cluster status, loaded images, and pod status using the [Minikube deployment guide](k8s/README.md). |
 
 
 ## 16. Documentation and project status
