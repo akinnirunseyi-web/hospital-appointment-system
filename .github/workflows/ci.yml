@@ -40,6 +40,8 @@ jobs:
       - name: Run service tests
         working-directory: ${{ matrix.service }}
         run: python -m pytest tests -v
+      - name: Simulate CI failure for Issue 18
+        run: exit 1
 
   integration-tests:
     name: Cross-service integration tests
