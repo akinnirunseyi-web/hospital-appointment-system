@@ -85,3 +85,26 @@ jobs:
             -f docker-compose.yml \
             -f docker-compose.test.yml \
             down
+
+
+  docker-build:
+    name: Build Docker images
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - patient-service
+          - appointment-service
+          - notification-service
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: |
+          docker build \
+            -t hospital-${{ matrix.service }}:${{ github.sha }} \
+            ./${{ matrix.service }}
