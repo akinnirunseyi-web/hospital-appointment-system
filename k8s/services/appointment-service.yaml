@@ -5,11 +5,13 @@ metadata:
   namespace: hospital-app
   labels:
     app: appointment-service
+    monitoring: enabled
 spec:
   type: ClusterIP
   selector:
     app: appointment-service
   ports:
-    - protocol: TCP
+    - name: metrics
+      protocol: TCP
       port: 5002
       targetPort: 5002

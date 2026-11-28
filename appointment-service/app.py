@@ -6,10 +6,12 @@ import requests
 from flask import Flask, jsonify, request
 
 from database import get_connection, init_db
+from observability import configure_observability
 
 
 app = Flask(__name__)
 init_db()
+configure_observability(app, 'appointment-service')
 
 PATIENT_SERVICE_URL = os.getenv(
     "PATIENT_SERVICE_URL",
@@ -233,8 +235,7 @@ def create_appointment():
 
     except requests.RequestException:
         app.logger.warning(
-            "Notification failed for appointment %s",
-            appointment_id
+            "Notification delivery failed"
         )
 
     # Step 4: Return the confirmed appointment.

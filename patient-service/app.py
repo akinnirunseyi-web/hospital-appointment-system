@@ -1,10 +1,12 @@
 
 from flask import Flask, jsonify, request
 from database import get_connection, init_db
+from observability import configure_observability
 import sqlite3
 
 app = Flask(__name__)
 init_db()
+configure_observability(app, 'patient-service')
 
 @app.route("/", methods=["GET"])
 def home():
