@@ -155,6 +155,34 @@ before publishing a message.
 
 ## Deploy the Application
 
+### Fresh Deployment Prerequisites
+
+Create the namespace and load the Docker images first.
+
+Configure valid AWS credentials in your shell environment.
+Create the Kubernetes Secret:
+
+    kubectl create secret generic aws-sns-credentials -n hospital-app --from-literal=AWS_ACCESS_KEY_ID="$AWS_ACCESS_KEY_ID" --from-literal=AWS_SECRET_ACCESS_KEY="$AWS_SECRET_ACCESS_KEY" --from-literal=AWS_SESSION_TOKEN="$AWS_SESSION_TOKEN"
+
+Never print or commit credential values.
+
+Apply persistent storage:
+
+    kubectl apply -f k8s/storage/persistent-volume-claims.yaml
+
+Apply security resources before deploying workloads:
+
+    kubectl apply -f k8s/security/
+
+For existing deployments, verify PVC names before applying
+manifests to avoid switching existing database volumes.
+
+See [Security Documentation](security/README.md)
+for security controls, verification results and limitations.
+
+### Application Resources
+
+
 Apply the ConfigMap:
 
 ``` bash
@@ -471,3 +499,16 @@ For production deployment, the following improvements are recommended:
 - Implement centralized monitoring, logging, and alerting for resource utilization and scaling events.
 
 The separate stateless `hpa-demo` deployment demonstrates Kubernetes autoscaling without introducing additional replicas of the SQLite-backed hospital services.
+
+
+## Final Deployment Readiness Notes
+
+Documentation reviewed on December 1, 2026.
+
+- Historical deployment and autoscaling results are documented above.
+- Issue #17 security verification is documented in security/README.md.
+- SQLite-backed hospital services remain at one replica each.
+- The stateless HPA demonstration supports one to three replicas.
+- Live SNS authentication was not reverified during Issue #17.
+- Live SNS delivery requires valid AWS credentials and a confirmed email subscription.
+- Monitoring and centralized logging are documented separately.
