@@ -1,0 +1,320 @@
+{
+  "patient-service": [
+    {
+      "timestamp": "1796128404963215062",
+      "service": "patient-service",
+      "severity": "INFO",
+      "message": "HTTP request completed",
+      "http": {
+        "method": "GET",
+        "endpoint": "/health",
+        "status_code": 200,
+        "duration_ms": 0.08
+      },
+      "exception_type": null
+    },
+    {
+      "timestamp": "1796128399348040323",
+      "service": "patient-service",
+      "severity": "INFO",
+      "message": "HTTP request completed",
+      "http": {
+        "method": "GET",
+        "endpoint": "/health",
+        "status_code": 200,
+        "duration_ms": 0.11
+      },
+      "exception_type": null
+    },
+    {
+      "timestamp": "1796128389346997235",
+      "service": "patient-service",
+      "severity": "INFO",
+      "message": "HTTP request completed",
+      "http": {
+        "method": "GET",
+        "endpoint": "/health",
+        "status_code": 200,
+        "duration_ms": 0.09
+      },
+      "exception_type": null
+    },
+    {
+      "timestamp": "1796128384963206238",
+      "service": "patient-service",
+      "severity": "INFO",
+      "message": "HTTP request completed",
+      "http": {
+        "method": "GET",
+        "endpoint": "/health",
+        "status_code": 200,
+        "duration_ms": 0.08
+      },
+      "exception_type": null
+    },
+    {
+      "timestamp": "1796128379347486747",
+      "service": "patient-service",
+      "severity": "INFO",
+      "message": "HTTP request completed",
+      "http": {
+        "method": "GET",
+        "endpoint": "/health",
+        "status_code": 200,
+        "duration_ms": 0.1
+      },
+      "exception_type": null
+    },
+    {
+      "timestamp": "1796128369347510497",
+      "service": "patient-service",
+      "severity": "INFO",
+      "message": "HTTP request completed",
+      "http": {
+        "method": "GET",
+        "endpoint": "/health",
+        "status_code": 200,
+        "duration_ms": 0.08
+      },
+      "exception_type": null
+    },
+    {
+      "timestamp": "1796128364963504330",
+      "service": "patient-service",
+      "severity": "INFO",
+      "message": "HTTP request completed",
+      "http": {
+        "method": "GET",
+        "endpoint": "/health",
+        "status_code": 200,
+        "duration_ms": 0.1
+      },
+      "exception_type": null
+    },
+    {
+      "timestamp": "1796128359349500307",
+      "service": "patient-service",
+      "severity": "INFO",
+      "message": "HTTP request completed",
+      "http": {
+        "method": "GET",
+        "endpoint": "/health",
+        "status_code": 200,
+        "duration_ms": 0.14
+      },
+      "exception_type": null
+    }
+  ],
+  "appointment-service": [
+    {
+      "timestamp": "1796128404854611869",
+      "service": "appointment-service",
+      "severity": "INFO",
+      "message": "HTTP request completed",
+      "http": {
+        "method": "GET",
+        "endpoint": "/health",
+        "status_code": 200,
+        "duration_ms": 0.13
+      },
+      "exception_type": null
+    },
+    {
+      "timestamp": "1796128399349170220",
+      "service": "appointment-service",
+      "severity": "INFO",
+      "message": "HTTP request completed",
+      "http": {
+        "method": "GET",
+        "endpoint": "/health",
+        "status_code": 200,
+        "duration_ms": 0.15
+      },
+      "exception_type": null
+    },
+    {
+      "timestamp": "1796128389348021738",
+      "service": "appointment-service",
+      "severity": "INFO",
+      "message": "HTTP request completed",
+      "http": {
+        "method": "GET",
+        "endpoint": "/health",
+        "status_code": 200,
+        "duration_ms": 0.09
+      },
+      "exception_type": null
+    },
+    {
+      "timestamp": "1796128384854656167",
+      "service": "appointment-service",
+      "severity": "INFO",
+      "message": "HTTP request completed",
+      "http": {
+        "method": "GET",
+        "endpoint": "/health",
+        "status_code": 200,
+        "duration_ms": 0.09
+      },
+      "exception_type": null
+    },
+    {
+      "timestamp": "1796128379347559125",
+      "service": "appointment-service",
+      "severity": "INFO",
+      "message": "HTTP request completed",
+      "http": {
+        "method": "GET",
+        "endpoint": "/health",
+        "status_code": 200,
+        "duration_ms": 0.1
+      },
+      "exception_type": null
+    },
+    {
+      "timestamp": "1796128369347515438",
+      "service": "appointment-service",
+      "severity": "INFO",
+      "message": "HTTP request completed",
+      "http": {
+        "method": "GET",
+        "endpoint": "/health",
+        "status_code": 200,
+        "duration_ms": 0.08
+      },
+      "exception_type": null
+    },
+    {
+      "timestamp": "1796128364854329683",
+      "service": "appointment-service",
+      "severity": "INFO",
+      "message": "HTTP request completed",
+      "http": {
+        "method": "GET",
+        "endpoint": "/health",
+        "status_code": 200,
+        "duration_ms": 0.12
+      },
+      "exception_type": null
+    },
+    {
+      "timestamp": "1796128359348008848",
+      "service": "appointment-service",
+      "severity": "INFO",
+      "message": "HTTP request completed",
+      "http": {
+        "method": "GET",
+        "endpoint": "/health",
+        "status_code": 200,
+        "duration_ms": 0.14
+      },
+      "exception_type": null
+    }
+  ],
+  "notification-service": [
+    {
+      "timestamp": "1796128405164394109",
+      "service": "notification-service",
+      "severity": "INFO",
+      "message": "HTTP request completed",
+      "http": {
+        "method": "GET",
+        "endpoint": "/health",
+        "status_code": 200,
+        "duration_ms": 0.09
+      },
+      "exception_type": null
+    },
+    {
+      "timestamp": "1796128400350470144",
+      "service": "notification-service",
+      "severity": "INFO",
+      "message": "HTTP request completed",
+      "http": {
+        "method": "GET",
+        "endpoint": "/health",
+        "status_code": 200,
+        "duration_ms": 0.08
+      },
+      "exception_type": null
+    },
+    {
+      "timestamp": "1796128390350250129",
+      "service": "notification-service",
+      "severity": "INFO",
+      "message": "HTTP request completed",
+      "http": {
+        "method": "GET",
+        "endpoint": "/health",
+        "status_code": 200,
+        "duration_ms": 0.08
+      },
+      "exception_type": null
+    },
+    {
+      "timestamp": "1796128385164689122",
+      "service": "notification-service",
+      "severity": "INFO",
+      "message": "HTTP request completed",
+      "http": {
+        "method": "GET",
+        "endpoint": "/health",
+        "status_code": 200,
+        "duration_ms": 0.08
+      },
+      "exception_type": null
+    },
+    {
+      "timestamp": "1796128380350308163",
+      "service": "notification-service",
+      "severity": "INFO",
+      "message": "HTTP request completed",
+      "http": {
+        "method": "GET",
+        "endpoint": "/health",
+        "status_code": 200,
+        "duration_ms": 0.08
+      },
+      "exception_type": null
+    },
+    {
+      "timestamp": "1796128370350297254",
+      "service": "notification-service",
+      "severity": "INFO",
+      "message": "HTTP request completed",
+      "http": {
+        "method": "GET",
+        "endpoint": "/health",
+        "status_code": 200,
+        "duration_ms": 0.09
+      },
+      "exception_type": null
+    },
+    {
+      "timestamp": "1796128365164998289",
+      "service": "notification-service",
+      "severity": "INFO",
+      "message": "HTTP request completed",
+      "http": {
+        "method": "GET",
+        "endpoint": "/health",
+        "status_code": 200,
+        "duration_ms": 0.08
+      },
+      "exception_type": null
+    },
+    {
+      "timestamp": "1796128360350231651",
+      "service": "notification-service",
+      "severity": "INFO",
+      "message": "HTTP request completed",
+      "http": {
+        "method": "GET",
+        "endpoint": "/health",
+        "status_code": 200,
+        "duration_ms": 0.16
+      },
+      "exception_type": null
+    }
+  ]
+}

@@ -69,6 +69,16 @@ def configure_observability(app, service_name):
     werkzeug_logger = logging.getLogger("werkzeug")
     werkzeug_logger.disabled = True
 
+    # Flask default exception logging includes request.path.
+    # Log only a generic message and the exception type.
+    def safe_log_exception(exc_info):
+        app.logger.error(
+            "Unhandled application exception",
+            exc_info=exc_info,
+        )
+
+    app.log_exception = safe_log_exception
+
     @app.before_request
     def start_request_timer():
         g.request_started_at = time.perf_counter()

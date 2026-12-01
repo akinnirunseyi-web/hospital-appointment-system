@@ -206,6 +206,25 @@ monitoring/grafana/hospital-services-dashboard.json
 
 Prometheus is the default Grafana data source. Loki is configured as an additional data source.
 
+### 6.1 Import the dashboard on a fresh Minikube cluster
+
+The dashboard JSON is included in this repository. After deploying the monitoring stack:
+
+1. Start Grafana port forwarding from the repository root:
+
+   ```bash
+   kubectl port-forward svc/monitoring-grafana -n monitoring 3000:80
+   ```
+
+2. Open `http://localhost:3000` and sign in using the Grafana administrator credentials stored in the Kubernetes Secret `monitoring-grafana`.
+3. In Grafana, open **Dashboards** and select **New > Import**.
+4. Select **Upload dashboard JSON file**.
+5. Choose `monitoring/grafana/hospital-services-dashboard.json` from the repository.
+6. If prompted, select **Prometheus** as the Prometheus data source.
+7. Click **Import**.
+
+The dashboard should appear as **Hospital Services - Observability**. Confirm that all three application targets are UP in Prometheus before interpreting the panels.
+
 ## 7. Centralized logging
 
 Alloy discovers Kubernetes pods in the `hospital-app` namespace and forwards their container logs to:
