@@ -1,0 +1,5 @@
+PASS: patient-service - identifier hidden, exception type retained
+PASS: appointment-service - identifier hidden, exception type retained
+PASS: notification-service - identifier hidden, exception type retained
+
+All three services passed the redaction test.

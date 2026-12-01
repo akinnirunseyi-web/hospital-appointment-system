@@ -1,0 +1,19 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: hospital-services
+  namespace: monitoring
+  labels:
+    app: hospital-services
+spec:
+  namespaceSelector:
+    matchNames:
+      - hospital-app
+  selector:
+    matchLabels:
+      monitoring: enabled
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 15s
+      scrapeTimeout: 10s

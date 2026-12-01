@@ -1,8 +1,10 @@
 from flask import Flask, jsonify
 from database import get_connection, init_db
+from observability import configure_observability
 
 app = Flask(__name__)
 init_db()
+configure_observability(app, 'notification-service')
 
 
 @app.get("/health")
@@ -102,6 +104,7 @@ def create_notification():
         sns_message_id = publish_notification(message)
 
     except Exception:
+        app.logger.exception("SNS notification publication failed")
         with get_connection() as connection:
             connection.execute(
                 """UPDATE notifications

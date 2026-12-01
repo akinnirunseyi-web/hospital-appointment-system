@@ -1,0 +1,23 @@
+[
+  {
+    "service": "notification-service",
+    "health": "up",
+    "scrapeUrl": "http://10.244.0.9:5003/metrics",
+    "lastScrape": "2026-12-01T12:28:03.094737671Z",
+    "lastError": ""
+  },
+  {
+    "service": "patient-service",
+    "health": "up",
+    "scrapeUrl": "http://10.244.0.8:5001/metrics",
+    "lastScrape": "2026-12-01T12:28:01.873422949Z",
+    "lastError": ""
+  },
+  {
+    "service": "appointment-service",
+    "health": "up",
+    "scrapeUrl": "http://10.244.0.7:5002/metrics",
+    "lastScrape": "2026-12-01T12:28:07.83351173Z",
+    "lastError": ""
+  }
+]
