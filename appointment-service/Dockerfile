@@ -8,6 +8,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app.py database.py observability.py ./
 
+COPY templates/ ./templates/
+
 RUN mkdir -p /app/data && \
     useradd --create-home appuser && \
     chown -R appuser:appuser /app

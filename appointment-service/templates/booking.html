@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Book a hospital appointment</title>
+    <style>
+        * { box-sizing: border-box; }
+        [hidden] { display: none; }
+
+        body {
+            margin: 0;
+            background: #eef4f7;
+            color: #152b3a;
+            font: 1rem/1.5 system-ui, sans-serif;
+        }
+
+        main {
+            width: min(42rem, calc(100% - 2rem));
+            margin: 3rem auto;
+        }
+
+        h1 { line-height: 1.15; }
+        h2 { margin-top: 0; font-size: 1.25rem; }
+
+        section {
+            margin-top: 1rem;
+            padding: 1.5rem;
+            border: 1px solid #ccdbe2;
+            border-radius: 0.75rem;
+            background: white;
+        }
+
+        form { display: grid; gap: 0.75rem; }
+        label { font-weight: 600; }
+
+        input, select, button {
+            min-height: 2.75rem;
+            padding: 0.55rem 0.75rem;
+            border: 1px solid #587180;
+            border-radius: 0.4rem;
+            font: inherit;
+        }
+
+        button {
+            width: fit-content;
+            background: #075c63;
+            color: white;
+            font-weight: 600;
+        }
+
+        button:disabled {
+            background: #53636b;
+            cursor: default;
+        }
+
+        :focus-visible {
+            outline: 3px solid #1477b4;
+            outline-offset: 3px;
+        }
+
+        .message:empty { display: none; }
+        #confirmation:not(:empty) {
+            padding: 0.75rem;
+            border-left: 4px solid #075c63;
+            background: #e6f4ef;
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>Book a hospital appointment</h1>
+
+        <section aria-labelledby="registration-heading">
+            <h2 id="registration-heading">Patient registration</h2>
+            <form id="registration-form" method="post">
+                <label for="name">Full name</label>
+                <input id="name" name="name" autocomplete="name" required>
+
+                <label for="email">Email</label>
+                <input id="email" name="email" type="email"
+                       autocomplete="email" required>
+
+                <label for="phone">Phone</label>
+                <input id="phone" name="phone" type="tel"
+                       autocomplete="tel" required>
+
+                <button id="register-button" type="submit">Register</button>
+            </form>
+            <p id="registration-message" class="message" role="status"></p>
+        </section>
+
+        <section id="booking-section" aria-labelledby="booking-heading" hidden>
+            <h2 id="booking-heading">Choose an appointment</h2>
+            <p>All dates and times are shown in Eastern Time.</p>
+
+            <form id="booking-form" method="post">
+                <label for="doctor">Doctor</label>
+                <select id="doctor" required></select>
+
+                <label for="slot">Available date and time</label>
+                <select id="slot" required disabled></select>
+
+                <button id="book-button" type="submit" disabled>
+                    Confirm booking
+                </button>
+            </form>
+
+            <p id="availability-message" class="message" role="status"></p>
+            <p id="booking-message" class="message" role="status"></p>
+            <p id="confirmation" class="message" role="status"></p>
+        </section>
+    </main>
+
+    <script>
+        const registerUrl = {{ url_for("register_booking_patient") | tojson }};
+        const slotsUrl = {{ url_for("get_slots") | tojson }};
+        const bookingUrl = {{ url_for("create_appointment") | tojson }};
+
+        const registrationForm = document.getElementById("registration-form");
+        const registerButton = document.getElementById("register-button");
+        const registrationMessage = document.getElementById("registration-message");
+
+        const bookingSection = document.getElementById("booking-section");
+        const bookingForm = document.getElementById("booking-form");
+        const doctorSelect = document.getElementById("doctor");
+        const slotSelect = document.getElementById("slot");
+        const bookButton = document.getElementById("book-button");
+        const availabilityMessage = document.getElementById("availability-message");
+        const bookingMessage = document.getElementById("booking-message");
+        const confirmation = document.getElementById("confirmation");
+
+        const appointmentFormat = new Intl.DateTimeFormat("en-CA", {
+            dateStyle: "full",
+            timeStyle: "short",
+            timeZone: "America/Toronto"
+        });
+
+        let patient = null;
+        let availableSlots = [];
+        let bookingInProgress = false;
+
+        async function fetchJson(url, body) {
+            const options = body === undefined ? { cache: "no-store" } : {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body)
+            };
+
+            const response = await fetch(url, options);
+            const data = await response.json().catch(() => null);
+
+            if (!response.ok) {
+                const error = new Error(data?.error || "The request failed.");
+                error.status = response.status;
+                throw error;
+            }
+
+            return data;
+        }
+
+        function updateBookButton() {
+            bookButton.disabled = bookingInProgress || !slotSelect.value;
+        }
+
+        function showTimes() {
+            const doctorSlots = availableSlots.filter(
+                slot => String(slot.doctor_id) === doctorSelect.value
+            );
+
+            slotSelect.replaceChildren(new Option("Choose a date and time", ""));
+
+            for (const slot of doctorSlots) {
+                const time = appointmentFormat.format(new Date(slot.starts_at));
+                slotSelect.add(new Option(time, String(slot.slot_id)));
+            }
+
+            slotSelect.disabled = doctorSlots.length === 0;
+            updateBookButton();
+        }
+
+        function showDoctors() {
+            const previousDoctor = doctorSelect.value;
+            const doctors = new Map();
+
+            for (const slot of availableSlots) {
+                doctors.set(String(slot.doctor_id), slot.doctor_name);
+            }
+
+            doctorSelect.replaceChildren(new Option("Choose a doctor", ""));
+
+            for (const [id, name] of doctors) {
+                doctorSelect.add(new Option(name, id));
+            }
+
+            doctorSelect.value = doctors.has(previousDoctor) ? previousDoctor : "";
+            doctorSelect.disabled = doctors.size === 0;
+            showTimes();
+        }
+
+        async function refreshAvailability() {
+            availabilityMessage.textContent = "Loading available appointments…";
+
+            try {
+                const slots = await fetchJson(slotsUrl);
+                if (!Array.isArray(slots)) {
+                    throw new Error("Invalid availability response.");
+                }
+
+                availableSlots = slots;
+                availabilityMessage.textContent = slots.length
+                    ? ""
+                    : "There are no available appointments.";
+            } catch {
+                availableSlots = [];
+                availabilityMessage.textContent =
+                    "Could not load availability. Please reload the page to try again.";
+            }
+
+            showDoctors();
+        }
+
+        registrationForm.addEventListener("submit", async event => {
+            event.preventDefault();
+            registerButton.disabled = true;
+            registrationMessage.textContent = "Registering…";
+
+            try {
+                const details = Object.fromEntries(new FormData(registrationForm));
+                const result = await fetchJson(registerUrl, details);
+                patient = result.patient;
+
+                registrationForm.hidden = true;
+                registrationMessage.textContent = `Registered as ${patient.name}.`;
+                bookingSection.hidden = false;
+                await refreshAvailability();
+            } catch (error) {
+                registrationMessage.textContent =
+                    error.message || "Registration could not be completed.";
+                registerButton.disabled = false;
+            }
+        });
+
+        doctorSelect.addEventListener("change", showTimes);
+        slotSelect.addEventListener("change", updateBookButton);
+
+        bookingForm.addEventListener("submit", async event => {
+            event.preventDefault();
+
+            const selectedSlot = availableSlots.find(
+                slot => String(slot.slot_id) === slotSelect.value
+            );
+
+            if (!patient || !selectedSlot || bookingInProgress) {
+                return;
+            }
+
+            bookingInProgress = true;
+            updateBookButton();
+            confirmation.textContent = "";
+            bookingMessage.textContent = "Confirming your appointment…";
+
+            try {
+                await fetchJson(bookingUrl, {
+                    patient_id: patient.id,
+                    slot_id: selectedSlot.slot_id
+                });
+
+                const time = appointmentFormat.format(new Date(selectedSlot.starts_at));
+                bookingMessage.textContent = "";
+                confirmation.textContent =
+                    `Appointment confirmed for ${patient.name} with ` +
+                    `${selectedSlot.doctor_name} on ${time} Eastern Time.`;
+
+                await refreshAvailability();
+            } catch (error) {
+                if (error.status === 409) {
+                    bookingMessage.textContent =
+                        "That appointment time is no longer available. Please choose another.";
+                    await refreshAvailability();
+                } else {
+                    bookingMessage.textContent =
+                        error.message || "The booking could not be completed.";
+                }
+            } finally {
+                bookingInProgress = false;
+                updateBookButton();
+            }
+        });
+    </script>
+</body>
+</html>

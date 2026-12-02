@@ -1,3 +1,7 @@
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from datetime import datetime, timedelta, timezone
+from threading import Barrier
 from types import SimpleNamespace
 
 import pytest
@@ -17,6 +21,30 @@ def service(tmp_path, monkeypatch):
     import app as appointment_app
 
     database.init_db()
+
+    now = datetime.now(timezone.utc)
+    future = (now + timedelta(days=1)).replace(
+        hour=14, minute=0, second=0, microsecond=0
+    )
+    past = now - timedelta(days=1)
+    slots = [
+        (100, 10, past),
+        (101, 10, future),
+        (102, 10, future + timedelta(hours=1)),
+        (103, 11, future),
+        (104, 11, future + timedelta(hours=1)),
+        (105, 12, future),
+    ]
+
+    with closing(database.get_connection()) as connection, connection:
+        connection.execute("DELETE FROM slots")
+        connection.executemany(
+            "INSERT INTO slots (slot_id, doctor_id, starts_at) VALUES (?, ?, ?)",
+            [
+                (slot_id, doctor_id, starts_at.strftime("%Y-%m-%dT%H:%M:%SZ"))
+                for slot_id, doctor_id, starts_at in slots
+            ],
+        )
 
     return appointment_app
 
@@ -82,8 +110,11 @@ def test_get_available_slots(client):
         "slot_id",
         "doctor_id",
         "starts_at",
-        "status"
+        "status",
+        "doctor_name",
     }
+    assert any(slot["doctor_name"] == "Dr. Maya Chen" for slot in slots)
+    assert all(slot["slot_id"] != 100 for slot in slots)
 
 
 def test_get_appointments_empty(client):
@@ -469,3 +500,41 @@ def test_notification_http_200_failed_body_reports_failure(
 
     assert len(appointments) == 1
     assert appointments[0]["status"] == "confirmed"
+
+
+def test_simultaneous_bookings_confirm_only_one_patient(service, monkeypatch):
+    both_requests_ready = Barrier(2)
+    mock_notification(monkeypatch, service)
+
+    def validate_patient(url, timeout):
+        patient_id = int(url.rsplit("/", 1)[-1])
+        both_requests_ready.wait(timeout=10)
+        return SimpleNamespace(
+            status_code=200,
+            json=lambda: {"patient": {"id": patient_id}},
+        )
+
+    monkeypatch.setattr(service.requests, "get", validate_patient)
+
+    def book_slot(patient_id):
+        with service.app.test_client() as client:
+            response = client.post(
+                "/appointments",
+                json={"patient_id": patient_id, "slot_id": 101},
+            )
+            return response.status_code
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        status_codes = list(executor.map(book_slot, (1, 2)))
+
+    assert sorted(status_codes) == [201, 409]
+
+    with service.app.test_client() as client:
+        appointments = client.get("/appointments").get_json()
+        available_ids = {slot["slot_id"] for slot in client.get("/slots").get_json()}
+
+    assert len(appointments) == 1
+    assert appointments[0]["slot_id"] == 101
+    assert appointments[0]["status"] == "confirmed"
+    assert 101 not in available_ids
+    assert 103 in available_ids
