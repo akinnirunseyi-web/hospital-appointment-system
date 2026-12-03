@@ -3,142 +3,237 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Book a hospital appointment</title>
+    <title>Book an appointment | {{ hospital_name }}</title>
     <style>
+        :root {
+            color-scheme: light;
+            --ink: #162a35;
+            --muted: #48616c;
+            --line: #cfdde0;
+            --accent: #005d55;
+            --surface: #fff;
+            --tint: #e8f4ef;
+            font-family: Inter, system-ui, sans-serif;
+        }
         * { box-sizing: border-box; }
-        [hidden] { display: none; }
-
-        body {
-            margin: 0;
-            background: #eef4f7;
-            color: #152b3a;
-            font: 1rem/1.5 system-ui, sans-serif;
+        [hidden] { display: none !important; }
+        body { margin: 0; background: #f1f6f6; color: var(--ink); }
+        button, input, select { font: inherit; }
+        button { cursor: pointer; }
+        button:disabled { cursor: default; opacity: .6; }
+        :focus-visible { outline: 3px solid #1973a7; outline-offset: 3px; }
+        .shell { width: min(68rem, calc(100% - 3rem)); margin-inline: auto; }
+        .masthead { padding-block: 1rem; border-bottom: 1px solid #d9e7e5; background: var(--surface); }
+        .brand { display: flex; align-items: center; gap: .7rem; font-weight: 700; }
+        .brand-mark { display: grid; width: 2rem; height: 2rem; place-items: center; border-radius: .5rem;
+                      background: var(--accent); color: white; font-size: 1.5rem; line-height: 1; }
+        main { padding-block: 3.25rem 4rem; }
+        header { margin-bottom: 1.8rem; }
+        h1, h2, h3, p { margin: 0; }
+        h1 { font-size: clamp(2rem, 4vw, 3.15rem); line-height: 1.12; letter-spacing: -.045em; }
+        h2 { font-size: 1.3rem; letter-spacing: -.025em; }
+        h3 { font-size: .98rem; }
+        .card { background: var(--surface); border: 1px solid var(--line); border-radius: 1rem; padding: 1.5rem;
+                box-shadow: 0 .25rem 1rem #162a3509; }
+        .choices { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; margin-top: 1rem; }
+        .choice { display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+                  gap: .35rem; min-height: 5rem; padding: .9rem 1rem; text-align: left; }
+        .choice small, .muted { color: var(--muted); }
+        .choice, .date-option, .time-option, .secondary {
+            border: 1px solid var(--line); border-radius: .65rem; background: var(--surface); color: var(--ink);
         }
-
-        main {
-            width: min(42rem, calc(100% - 2rem));
-            margin: 3rem auto;
+        .choice:hover:not(:disabled), .date-option:hover:not(:disabled), .time-option:hover:not(:disabled),
+        .secondary:hover:not(:disabled) { border-color: var(--accent); }
+        [aria-pressed="true"].choice, [aria-pressed="true"].date-option, [aria-pressed="true"].time-option {
+            border-color: var(--accent); background: var(--tint); color: #004e46; box-shadow: inset 0 0 0 1px var(--accent);
         }
-
-        h1 { line-height: 1.15; }
-        h2 { margin-top: 0; font-size: 1.25rem; }
-
-        section {
-            margin-top: 1rem;
-            padding: 1.5rem;
-            border: 1px solid #ccdbe2;
-            border-radius: 0.75rem;
-            background: white;
+        .patient-panel { margin-top: 1.25rem; padding-top: 1.2rem; border-top: 1px solid var(--line); }
+        form, .fields, .date-section { display: grid; gap: .85rem; }
+        .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .field { display: grid; min-width: 0; gap: .35rem; }
+        label, legend { font-weight: 650; font-size: .92rem; }
+        input, select { width: 100%; min-height: 2.8rem; padding: .5rem .7rem; color: var(--ink);
+                        border: 1px solid #aabfc4; border-radius: .55rem; background: white; }
+        .primary, .secondary { min-height: 2.75rem; padding: .55rem .9rem; font-weight: 650; }
+        .primary { border: 1px solid var(--accent); border-radius: .55rem; background: var(--accent); color: white;
+                   width: fit-content; }
+        .primary:hover:not(:disabled) { background: #004940; }
+        .muted, .status { font-size: .9rem; line-height: 1.5; }
+        .status:not(:empty) { margin-top: .75rem; }
+        .error { color: #9a342a; }
+        .booking-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 20rem); gap: 1rem;
+                          align-items: start; }
+        .booking-heading-row, .patient-row { display: flex; align-items: center; justify-content: space-between; gap: .7rem; }
+        .booking-heading-row { margin-bottom: 1.25rem; flex-wrap: wrap; }
+        .doctor-field { max-width: 24rem; }
+        fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
+        fieldset legend { margin-bottom: .6rem; }
+        .date-list { display: flex; gap: .55rem; overflow-x: auto; padding: .25rem .25rem .65rem; margin: -.25rem; }
+        .date-option { display: grid; gap: .15rem; flex: 0 0 4.65rem; min-height: 4.25rem; padding: .45rem .3rem; }
+        .date-option strong { font-size: 1.05rem; }
+        .date-option span { font-size: .77rem; }
+        .time-list { display: flex; gap: .5rem; flex-wrap: wrap; }
+        .time-option { min-height: 2.65rem; min-width: 5.85rem; padding: .4rem .6rem; font-weight: 650; }
+        .summary h2 { margin-bottom: .9rem; }
+        .summary dl { margin: 0 0 1rem; }
+        .summary dt { margin: .65rem 0 .2rem; color: var(--muted); font-size: .82rem; }
+        .summary dd { margin: 0; font-weight: 650; }
+        .summary .primary { width: 100%; }
+        .success { margin-top: 1rem; padding: 1rem; border: 1px solid #b7dbcd; border-radius: .7rem; background: var(--tint); }
+        .success p { margin-top: .35rem; line-height: 1.5; }
+        @media (max-width: 740px) {
+            .shell { width: calc(100% - 1.5rem); }
+            main { padding-top: 1.8rem; }
+            .booking-layout { grid-template-columns: minmax(0, 1fr); }
+            .card { padding: 1rem; }
         }
-
-        form { display: grid; gap: 0.75rem; }
-        label { font-weight: 600; }
-
-        input, select, button {
-            min-height: 2.75rem;
-            padding: 0.55rem 0.75rem;
-            border: 1px solid #587180;
-            border-radius: 0.4rem;
-            font: inherit;
-        }
-
-        button {
-            width: fit-content;
-            background: #075c63;
-            color: white;
-            font-weight: 600;
-        }
-
-        button:disabled {
-            background: #53636b;
-            cursor: default;
-        }
-
-        :focus-visible {
-            outline: 3px solid #1477b4;
-            outline-offset: 3px;
-        }
-
-        .message:empty { display: none; }
-        #confirmation:not(:empty) {
-            padding: 0.75rem;
-            border-left: 4px solid #075c63;
-            background: #e6f4ef;
+        @media (max-width: 440px) {
+            .fields, .choices { grid-template-columns: minmax(0, 1fr); }
+            .choice { min-height: 4rem; }
         }
     </style>
 </head>
 <body>
-    <main>
-        <h1>Book a hospital appointment</h1>
+    <div class="masthead">
+        <div class="shell brand"><span class="brand-mark" aria-hidden="true">+</span> {{ hospital_name }}</div>
+    </div>
+    <main class="shell">
+        <header><h1>Book an appointment</h1></header>
 
-        <section aria-labelledby="registration-heading">
-            <h2 id="registration-heading">Patient registration</h2>
-            <form id="registration-form" method="post">
-                <label for="name">Full name</label>
-                <input id="name" name="name" autocomplete="name" required>
-
-                <label for="email">Email</label>
-                <input id="email" name="email" type="email"
-                       autocomplete="email" required>
-
-                <label for="phone">Phone</label>
-                <input id="phone" name="phone" type="tel"
-                       autocomplete="tel" required>
-
-                <button id="register-button" type="submit">Register</button>
-            </form>
-            <p id="registration-message" class="message" role="status"></p>
+        <section class="card" id="patient-section" aria-labelledby="patient-heading">
+            <h2 id="patient-heading">Who’s booking?</h2>
+            <div class="choices">
+                <button type="button" class="choice" id="returning-tab" aria-controls="returning-panel"
+                        aria-pressed="false">
+                    <strong>Returning patient</strong><small>Use the email and phone number you registered with</small>
+                </button>
+                <button type="button" class="choice" id="new-tab" aria-controls="new-panel"
+                        aria-pressed="false">
+                    <strong>New patient</strong><small>Register before booking</small>
+                </button>
+            </div>
+            <div id="returning-panel" class="patient-panel" hidden>
+                <form id="returning-form">
+                    <div class="fields">
+                        <div class="field">
+                            <label for="returning-email">Email used to register</label>
+                            <input id="returning-email" name="email" type="email" autocomplete="email" required>
+                        </div>
+                        <div class="field">
+                            <label for="returning-phone">Phone number used to register</label>
+                            <input id="returning-phone" name="phone" type="tel" autocomplete="tel" required>
+                        </div>
+                    </div>
+                    <button class="primary" type="submit">Continue to booking</button>
+                </form>
+            </div>
+            <div id="new-panel" class="patient-panel" hidden>
+                <form id="registration-form">
+                    <div class="field">
+                        <label for="name">Full name</label>
+                        <input id="name" name="name" autocomplete="name" required>
+                    </div>
+                    <div class="fields">
+                        <div class="field">
+                            <label for="email">Email</label>
+                            <input id="email" name="email" type="email"
+                                   autocomplete="email" required>
+                        </div>
+                        <div class="field">
+                            <label for="phone">Phone</label>
+                            <input id="phone" name="phone" type="tel" autocomplete="tel" required>
+                        </div>
+                    </div>
+                    <button class="primary" type="submit">Register and continue</button>
+                </form>
+            </div>
+            <p id="patient-message" class="status error" role="status"></p>
         </section>
 
-        <section id="booking-section" aria-labelledby="booking-heading" hidden>
-            <h2 id="booking-heading">Choose an appointment</h2>
-            <p>All dates and times are shown in Eastern Time.</p>
-
-            <form id="booking-form" method="post">
-                <label for="doctor">Doctor</label>
-                <select id="doctor" required></select>
-
-                <label for="slot">Available date and time</label>
-                <select id="slot" required disabled></select>
-
-                <button id="book-button" type="submit" disabled>
-                    Confirm booking
+        <section id="booking-section" class="booking-layout" aria-labelledby="booking-heading" hidden>
+            <div class="card">
+                <div class="booking-heading-row">
+                    <h2 id="booking-heading" tabindex="-1">Choose a date and time</h2>
+                    <span class="muted">Eastern time</span>
+                </div>
+                <form id="booking-form">
+                    <div class="field doctor-field">
+                        <label for="doctor">Doctor</label>
+                        <select id="doctor" required></select>
+                    </div>
+                    <div id="date-section" class="date-section" hidden>
+                        <fieldset>
+                            <legend>Available dates</legend>
+                            <div id="date-list" class="date-list"></div>
+                        </fieldset>
+                        <fieldset>
+                            <legend id="time-heading">Available times</legend>
+                            <div id="time-list" class="time-list"></div>
+                        </fieldset>
+                    </div>
+                </form>
+                <p id="availability-message" class="status" role="status"></p>
+                <p id="booking-message" class="status error" role="status"></p>
+                <div class="success" id="confirmation" role="status" tabindex="-1" hidden>
+                    <h3>Appointment confirmed</h3>
+                    <p id="confirmation-details"></p>
+                </div>
+            </div>
+            <aside class="card summary" aria-labelledby="summary-heading">
+                <h2 id="summary-heading">Booking summary</h2>
+                <dl>
+                    <dt>Patient</dt>
+                    <dd class="patient-row">
+                        <span id="summary-patient"></span>
+                        <button class="secondary" id="change-patient" type="button">Change</button>
+                    </dd>
+                    <dt>Doctor</dt>
+                    <dd id="summary-doctor">Select a doctor</dd>
+                    <dt>Date and time</dt>
+                    <dd id="summary-time">Select a time</dd>
+                </dl>
+                <button class="primary" id="book-button" type="submit" form="booking-form" disabled>
+                    Confirm appointment
                 </button>
-            </form>
-
-            <p id="availability-message" class="message" role="status"></p>
-            <p id="booking-message" class="message" role="status"></p>
-            <p id="confirmation" class="message" role="status"></p>
+            </aside>
         </section>
     </main>
 
     <script>
         const registerUrl = {{ url_for("register_booking_patient") | tojson }};
+        const returningUrl = {{ url_for("find_booking_patient") | tojson }};
         const slotsUrl = {{ url_for("get_slots") | tojson }};
-        const bookingUrl = {{ url_for("create_appointment") | tojson }};
+        const bookingUrl = {{ url_for("create_patient_booking") | tojson }};
 
-        const registrationForm = document.getElementById("registration-form");
-        const registerButton = document.getElementById("register-button");
-        const registrationMessage = document.getElementById("registration-message");
+        const byId = id => document.getElementById(id);
+        const patientSection = byId("patient-section");
+        const bookingSection = byId("booking-section");
+        const newTab = byId("new-tab");
+        const returningTab = byId("returning-tab");
+        const registrationForm = byId("registration-form");
+        const returningForm = byId("returning-form");
+        const doctorSelect = byId("doctor");
+        const dateSection = byId("date-section");
+        const dateList = byId("date-list");
+        const timeList = byId("time-list");
+        const bookButton = byId("book-button");
+        const changePatient = byId("change-patient");
+        const bookingMessage = byId("booking-message");
+        const confirmation = byId("confirmation");
 
-        const bookingSection = document.getElementById("booking-section");
-        const bookingForm = document.getElementById("booking-form");
-        const doctorSelect = document.getElementById("doctor");
-        const slotSelect = document.getElementById("slot");
-        const bookButton = document.getElementById("book-button");
-        const availabilityMessage = document.getElementById("availability-message");
-        const bookingMessage = document.getElementById("booking-message");
-        const confirmation = document.getElementById("confirmation");
-
-        const appointmentFormat = new Intl.DateTimeFormat("en-CA", {
-            dateStyle: "full",
-            timeStyle: "short",
-            timeZone: "America/Toronto"
-        });
+        const eastern = { timeZone: "America/Toronto" };
+        const dayFormat = new Intl.DateTimeFormat("en-CA", { ...eastern, dateStyle: "full" });
+        const weekdayFormat = new Intl.DateTimeFormat("en-CA", { ...eastern, weekday: "short" });
+        const dayMonthFormat = new Intl.DateTimeFormat("en-CA", { ...eastern, month: "short", day: "numeric" });
+        const timeFormat = new Intl.DateTimeFormat("en-CA", { ...eastern, timeStyle: "short" });
 
         let patient = null;
         let availableSlots = [];
-        let bookingInProgress = false;
+        let dates = new Map();
+        let selectedDate = "";
+        let selectedSlot = null;
+        let submitting = false;
+        let loadingSlots = false;
 
         async function fetchJson(url, body) {
             const options = body === undefined ? { cache: "no-store" } : {
@@ -146,145 +241,210 @@
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(body)
             };
-
             const response = await fetch(url, options);
             const data = await response.json().catch(() => null);
-
             if (!response.ok) {
-                const error = new Error(data?.error || "The request failed.");
+                const error = new Error(data?.error || "The request failed. Please try again.");
                 error.status = response.status;
                 throw error;
             }
-
             return data;
         }
 
-        function updateBookButton() {
-            bookButton.disabled = bookingInProgress || !slotSelect.value;
+        function setPatientMode(returning) {
+            returningTab.setAttribute("aria-pressed", String(returning));
+            newTab.setAttribute("aria-pressed", String(!returning));
+            byId("returning-panel").hidden = !returning;
+            byId("new-panel").hidden = returning;
+            byId("patient-message").textContent = "";
         }
 
-        function showTimes() {
-            const doctorSlots = availableSlots.filter(
-                slot => String(slot.doctor_id) === doctorSelect.value
-            );
+        async function openBooking(profile) {
+            patient = profile;
+            byId("summary-patient").textContent = profile.name;
+            doctorSelect.replaceChildren();
+            availableSlots = [];
+            dates = new Map();
+            selectedDate = "";
+            selectedSlot = null;
+            dateSection.hidden = true;
+            bookingMessage.textContent = "";
+            confirmation.hidden = true;
+            patientSection.hidden = true;
+            bookingSection.hidden = false;
+            byId("booking-heading").focus();
+            await refreshAvailability();
+        }
 
-            slotSelect.replaceChildren(new Option("Choose a date and time", ""));
-
-            for (const slot of doctorSlots) {
-                const time = appointmentFormat.format(new Date(slot.starts_at));
-                slotSelect.add(new Option(time, String(slot.slot_id)));
+        async function submitPatient(url, details) {
+            const message = byId("patient-message");
+            newTab.disabled = true;
+            returningTab.disabled = true;
+            registrationForm.querySelector("button").disabled = true;
+            returningForm.querySelector("button").disabled = true;
+            message.textContent = "";
+            try {
+                const result = await fetchJson(url, details);
+                await openBooking(result.patient);
+            } catch (error) {
+                message.textContent = error.message;
+            } finally {
+                newTab.disabled = false;
+                returningTab.disabled = false;
+                registrationForm.querySelector("button").disabled = false;
+                returningForm.querySelector("button").disabled = false;
             }
-
-            slotSelect.disabled = doctorSlots.length === 0;
-            updateBookButton();
         }
 
-        function showDoctors() {
-            const previousDoctor = doctorSelect.value;
-            const doctors = new Map();
+        function updateSummary() {
+            byId("summary-doctor").textContent = doctorSelect.selectedOptions[0]?.textContent || "Select a doctor";
+            byId("summary-time").textContent = selectedSlot
+                ? `${dayFormat.format(selectedSlot.date)} at ${timeFormat.format(selectedSlot.date)}`
+                : "Select a time";
+            bookButton.disabled = !selectedSlot || submitting || loadingSlots;
+            changePatient.disabled = submitting || loadingSlots;
+        }
 
+        function chooseDate(day) {
+            selectedDate = day;
+            selectedSlot = null;
+            for (const button of dateList.children) {
+                button.setAttribute("aria-pressed", String(button.dataset.date === day));
+            }
+            byId("time-heading").textContent = day ? `Available times · ${day}` : "Available times";
+            timeList.replaceChildren();
+            for (const slot of dates.get(day) || []) {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "time-option";
+                button.textContent = timeFormat.format(slot.date);
+                button.setAttribute("aria-pressed", "false");
+                button.addEventListener("click", () => {
+                    selectedSlot = slot;
+                    for (const timeButton of timeList.children) {
+                        timeButton.setAttribute("aria-pressed", String(timeButton === button));
+                    }
+                    updateSummary();
+                });
+                timeList.append(button);
+            }
+            updateSummary();
+        }
+
+        function renderDates(preferredDate = "") {
+            dates = new Map();
             for (const slot of availableSlots) {
-                doctors.set(String(slot.doctor_id), slot.doctor_name);
+                if (String(slot.doctor_id) !== doctorSelect.value) continue;
+                const day = dayFormat.format(slot.date);
+                if (!dates.has(day)) dates.set(day, []);
+                dates.get(day).push(slot);
             }
-
-            doctorSelect.replaceChildren(new Option("Choose a doctor", ""));
-
-            for (const [id, name] of doctors) {
-                doctorSelect.add(new Option(name, id));
+            dateSection.hidden = dates.size === 0;
+            dateList.replaceChildren();
+            for (const [day, slots] of dates) {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "date-option";
+                button.dataset.date = day;
+                button.setAttribute("aria-label", day);
+                const date = slots[0].date;
+                const weekday = document.createElement("span");
+                weekday.textContent = weekdayFormat.format(date);
+                const label = document.createElement("strong");
+                label.textContent = dayMonthFormat.format(date);
+                button.append(weekday, label);
+                button.addEventListener("click", () => chooseDate(day));
+                dateList.append(button);
             }
+            chooseDate(dates.has(preferredDate) ? preferredDate : dates.keys().next().value || "");
+        }
 
-            doctorSelect.value = doctors.has(previousDoctor) ? previousDoctor : "";
-            doctorSelect.disabled = doctors.size === 0;
-            showTimes();
+        function setSlotControlsDisabled(disabled) {
+            doctorSelect.disabled = disabled || availableSlots.length === 0;
+            for (const fieldset of dateSection.querySelectorAll("fieldset")) fieldset.disabled = disabled;
         }
 
         async function refreshAvailability() {
-            availabilityMessage.textContent = "Loading available appointments…";
+            const status = byId("availability-message");
+            const previousDoctor = doctorSelect.value;
+            const previousDate = selectedDate;
+            loadingSlots = true;
+            setSlotControlsDisabled(true);
+            updateSummary();
+            status.textContent = "Loading appointments…";
 
             try {
-                const slots = await fetchJson(slotsUrl);
-                if (!Array.isArray(slots)) {
-                    throw new Error("Invalid availability response.");
-                }
-
-                availableSlots = slots;
-                availabilityMessage.textContent = slots.length
-                    ? ""
-                    : "There are no available appointments.";
+                const data = await fetchJson(slotsUrl);
+                if (!Array.isArray(data)) throw new Error("Invalid availability response");
+                availableSlots = data.map(slot => ({ ...slot, date: new Date(slot.starts_at) }))
+                    .filter(slot => Number.isFinite(slot.date.getTime()))
+                    .sort((a, b) => a.date - b.date);
+                status.textContent = availableSlots.length ? "" : "No appointments are currently available.";
             } catch {
                 availableSlots = [];
-                availabilityMessage.textContent =
-                    "Could not load availability. Please reload the page to try again.";
+                status.textContent = "Could not load appointments. Reload the page to try again.";
             }
 
-            showDoctors();
+            const doctors = new Map(availableSlots.map(slot => [String(slot.doctor_id), slot.doctor_name]));
+            doctorSelect.replaceChildren(...Array.from(doctors, ([id, name]) => new Option(name, id)));
+            if (doctors.has(previousDoctor)) doctorSelect.value = previousDoctor;
+            renderDates(doctors.has(previousDoctor) ? previousDate : "");
+            loadingSlots = false;
+            setSlotControlsDisabled(submitting);
+            updateSummary();
         }
 
+        returningTab.addEventListener("click", () => setPatientMode(true));
+        newTab.addEventListener("click", () => setPatientMode(false));
         registrationForm.addEventListener("submit", async event => {
             event.preventDefault();
-            registerButton.disabled = true;
-            registrationMessage.textContent = "Registering…";
-
-            try {
-                const details = Object.fromEntries(new FormData(registrationForm));
-                const result = await fetchJson(registerUrl, details);
-                patient = result.patient;
-
-                registrationForm.hidden = true;
-                registrationMessage.textContent = `Registered as ${patient.name}.`;
-                bookingSection.hidden = false;
-                await refreshAvailability();
-            } catch (error) {
-                registrationMessage.textContent =
-                    error.message || "Registration could not be completed.";
-                registerButton.disabled = false;
-            }
+            await submitPatient(registerUrl, Object.fromEntries(new FormData(registrationForm)));
         });
-
-        doctorSelect.addEventListener("change", showTimes);
-        slotSelect.addEventListener("change", updateBookButton);
-
-        bookingForm.addEventListener("submit", async event => {
+        returningForm.addEventListener("submit", async event => {
             event.preventDefault();
+            await submitPatient(returningUrl, Object.fromEntries(new FormData(returningForm)));
+        });
+        changePatient.addEventListener("click", () => {
+            patient = null;
+            registrationForm.reset();
+            returningForm.reset();
+            bookingSection.hidden = true;
+            patientSection.hidden = false;
+            byId("patient-message").textContent = "";
+            const activeButton = newTab.getAttribute("aria-pressed") === "true" ? newTab : returningTab;
+            activeButton.focus();
+        });
+        doctorSelect.addEventListener("change", () => renderDates());
 
-            const selectedSlot = availableSlots.find(
-                slot => String(slot.slot_id) === slotSelect.value
-            );
-
-            if (!patient || !selectedSlot || bookingInProgress) {
-                return;
-            }
-
-            bookingInProgress = true;
-            updateBookButton();
-            confirmation.textContent = "";
-            bookingMessage.textContent = "Confirming your appointment…";
+        byId("booking-form").addEventListener("submit", async event => {
+            event.preventDefault();
+            if (!patient || !selectedSlot || submitting || loadingSlots) return;
+            const slot = selectedSlot;
+            submitting = true;
+            confirmation.hidden = true;
+            bookingMessage.textContent = "";
+            bookButton.textContent = "Confirming…";
+            setSlotControlsDisabled(true);
+            updateSummary();
 
             try {
-                await fetchJson(bookingUrl, {
-                    patient_id: patient.id,
-                    slot_id: selectedSlot.slot_id
-                });
-
-                const time = appointmentFormat.format(new Date(selectedSlot.starts_at));
-                bookingMessage.textContent = "";
-                confirmation.textContent =
-                    `Appointment confirmed for ${patient.name} with ` +
-                    `${selectedSlot.doctor_name} on ${time} Eastern Time.`;
-
+                await fetchJson(bookingUrl, { patient_id: patient.id, slot_id: slot.slot_id });
+                byId("confirmation-details").textContent =
+                    `You’re booked with ${slot.doctor_name} on ` +
+                    `${dayFormat.format(slot.date)} at ${timeFormat.format(slot.date)} Eastern time.`;
+                confirmation.hidden = false;
+                confirmation.focus();
                 await refreshAvailability();
             } catch (error) {
-                if (error.status === 409) {
-                    bookingMessage.textContent =
-                        "That appointment time is no longer available. Please choose another.";
-                    await refreshAvailability();
-                } else {
-                    bookingMessage.textContent =
-                        error.message || "The booking could not be completed.";
-                }
+                bookingMessage.textContent = error.status === 409
+                    ? "That slot is no longer available. Choose another time."
+                    : error.message;
+                if (error.status === 409) await refreshAvailability();
             } finally {
-                bookingInProgress = false;
-                updateBookButton();
+                submitting = false;
+                bookButton.textContent = "Confirm appointment";
+                setSlotControlsDisabled(false);
+                updateSummary();
             }
         });
     </script>

@@ -1,12 +1,16 @@
 import os
 import sqlite3
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import requests
 from flask import Flask, jsonify, render_template, request
 
 from database import DEMO_DOCTORS, get_connection, init_db
 from observability import configure_observability
+
+
+HOSPITAL_NAME = "Cedarbridge Hospital"
 
 
 app = Flask(__name__)
@@ -39,7 +43,52 @@ def health():
 
 @app.route("/booking", methods=["GET"])
 def booking_page():
-    return render_template("booking.html")
+    return render_template("booking.html", hospital_name=HOSPITAL_NAME)
+
+
+@app.route("/booking/returning-patient", methods=["POST"])
+def find_booking_patient():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "A valid JSON object is required."}), 400
+
+    email = data.get("email")
+    phone = data.get("phone")
+    if not all(isinstance(value, str) and value.strip() for value in (email, phone)):
+        return jsonify({"error": "Enter the email and phone number used to register."}), 400
+
+    unavailable = {"error": "Patient lookup is temporarily unavailable."}
+    try:
+        response = requests.post(
+            f"{PATIENT_SERVICE_URL}/patients/verify-details",
+            json={"email": email, "phone": phone},
+            timeout=5,
+        )
+        if response.status_code == 404:
+            return jsonify({
+                "error": "The email and phone number did not match a patient record."
+            }), 404
+        if response.status_code == 400:
+            return jsonify({"error": "Enter a valid email and phone number."}), 400
+        if response.status_code != 200:
+            return jsonify(unavailable), 503
+        payload = response.json()
+    except ValueError:
+        return jsonify({"error": "Patient Service returned an invalid response."}), 502
+    except requests.RequestException:
+        return jsonify(unavailable), 503
+
+    patient = payload.get("patient") if isinstance(payload, dict) else None
+    if (
+        not isinstance(patient, dict)
+        or type(patient.get("id")) is not int
+        or patient["id"] <= 0
+        or not isinstance(patient.get("name"), str)
+        or not patient["name"].strip()
+    ):
+        return jsonify({"error": "Patient Service returned an invalid response."}), 502
+
+    return jsonify({"patient": {"id": patient["id"], "name": patient["name"]}}), 200
 
 
 @app.route("/booking/patients", methods=["POST"])
@@ -76,7 +125,9 @@ def register_booking_patient():
         return jsonify({"error": "Name, email, and phone are required"}), 400
 
     if response.status_code == 409:
-        return jsonify({"error": "A patient with this email already exists"}), 409
+        return jsonify({
+            "error": "This email is already registered. Use the returning patient form."
+        }), 409
 
     patient = payload.get("patient") if isinstance(payload, dict) else None
     if (
@@ -143,6 +194,33 @@ def get_appointments():
 
     finally:
         connection.close()
+
+
+def appointment_confirmation_message(doctor_id, starts_at):
+    doctor = DEMO_DOCTORS.get(doctor_id)
+    confirmation = (
+        f"Your appointment with {doctor} at {HOSPITAL_NAME}"
+        if doctor else f"Your appointment at {HOSPITAL_NAME}"
+    )
+
+    try:
+        start = datetime.fromisoformat(starts_at)
+    except ValueError:
+        return f"{confirmation} is confirmed."
+
+    if start.tzinfo is None:
+        start = start.replace(tzinfo=timezone.utc)
+
+    try:
+        start = start.astimezone(ZoneInfo("America/Toronto"))
+        time_zone = "Eastern time"
+    except ZoneInfoNotFoundError:
+        start = start.astimezone(timezone.utc)
+        time_zone = "UTC"
+
+    date = f"{start:%A, %B} {start.day}, {start.year}"
+    time = start.strftime("%I:%M %p").lstrip("0")
+    return f"{confirmation} is confirmed for {date} at {time} {time_zone}."
 
 
 @app.route("/appointments", methods=["POST"])
@@ -274,9 +352,8 @@ def create_appointment():
             json={
                 "appointment_id": appointment_id,
                 "patient_id": patient_id,
-                "message": (
-                    f"Your appointment {appointment_id} "
-                    f"has been confirmed for {slot['starts_at']}."
+                "message": appointment_confirmation_message(
+                    slot["doctor_id"], slot["starts_at"]
                 ),
             },
             timeout=5,
@@ -305,6 +382,14 @@ def create_appointment():
         "status": "confirmed",
         "notification_status": notification_status,
     }), 201
+
+
+@app.route("/booking/appointments", methods=["POST"])
+def create_patient_booking():
+    response, status = create_appointment()
+    if status == 201:
+        return jsonify({"status": "confirmed"}), status
+    return response, status
 
 
 @app.route("/appointments/<int:appointment_id>/cancel", methods=["PATCH"])
