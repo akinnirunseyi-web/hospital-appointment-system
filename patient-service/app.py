@@ -100,6 +100,39 @@ def get_patients():
 
 
 
+@app.route("/patients/verify-details", methods=["POST"])
+def verify_patient_details():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "A valid JSON object is required."}), 400
+
+    email = data.get("email")
+    phone = data.get("phone")
+    if not all(isinstance(value, str) and value.strip() for value in (email, phone)):
+        return jsonify({"error": "Enter the email and phone number used to register."}), 400
+
+    # Ignore common formatting characters so, for example, spaces and dashes
+    # do not prevent the same number from matching.
+    formatting = str.maketrans("", "", " +().-")
+    phone_digits = phone.strip().translate(formatting)
+    if not phone_digits.isascii() or not phone_digits.isdecimal():
+        return jsonify({"error": "Enter a valid phone number."}), 400
+
+    connection = get_connection()
+    try:
+        patient = connection.execute(
+            "SELECT id, name, phone FROM patients WHERE email = ?",
+            (email.strip().lower(),),
+        ).fetchone()
+    finally:
+        connection.close()
+
+    if patient is None or patient["phone"].strip().translate(formatting) != phone_digits:
+        return jsonify({"error": "The email and phone number did not match a patient record."}), 404
+
+    return jsonify({"patient": {"id": patient["id"], "name": patient["name"]}}), 200
+
+
 @app.route("/patients/<int:patient_id>", methods=["GET"])
 def get_patient(patient_id):
     connection = get_connection()

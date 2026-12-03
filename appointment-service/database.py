@@ -1,11 +1,18 @@
 import os
 import sqlite3
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+DEMO_DOCTORS = {
+    10: "Dr. Maya Chen",
+    11: "Dr. Jordan Patel",
+    12: "Dr. Amara Okafor",
+}
 
 DATABASE = Path(
     os.getenv(
         "DATABASE_PATH",
-        str(Path(__file__).parent / "appointments.db")
+        str(Path(__file__).parent / "appointments.db"),
     )
 )
 
@@ -53,17 +60,36 @@ def init_db():
             WHERE status = 'confirmed'
         """)
 
+        today = datetime.now(timezone.utc)
+        last_demo_date = datetime(2027, 1, 31, tzinfo=timezone.utc).date()
+        days_remaining = (last_demo_date - today.date()).days
+        demo_slots = []
+
+        for day_offset in range(1, days_remaining + 1):
+            day = today + timedelta(days=day_offset)
+
+            if day.weekday() >= 5:
+                continue
+
+            for doctor_id in DEMO_DOCTORS:
+                # These UTC hours are 9, 10, and 11 a.m. and 2 p.m. EST.
+                for hour in (14, 15, 16, 19):
+                    starts_at = day.replace(
+                        hour=hour, minute=0, second=0, microsecond=0
+                    )
+                    demo_slots.append({
+                        "doctor_id": doctor_id,
+                        "starts_at": starts_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    })
+
         connection.executemany("""
-            INSERT OR IGNORE INTO slots
-                (slot_id, doctor_id, starts_at, status)
-            VALUES (?, ?, ?, 'available')
-        """, [
-            (101, 10, "2026-12-01T14:00:00Z"),
-            (102, 10, "2026-12-01T15:00:00Z"),
-            (103, 11, "2026-12-02T09:00:00Z"),
-            (104, 11, "2026-12-02T10:00:00Z"),
-            (105, 12, "2026-12-03T13:00:00Z")
-        ])
+            INSERT INTO slots (doctor_id, starts_at, status)
+            SELECT :doctor_id, :starts_at, 'available'
+            WHERE NOT EXISTS (
+                SELECT 1 FROM slots
+                WHERE doctor_id = :doctor_id AND starts_at = :starts_at
+            )
+        """, demo_slots)
 
         connection.commit()
 

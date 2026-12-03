@@ -1,3 +1,7 @@
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from datetime import datetime, timedelta, timezone
+from threading import Barrier
 from types import SimpleNamespace
 
 import pytest
@@ -17,6 +21,30 @@ def service(tmp_path, monkeypatch):
     import app as appointment_app
 
     database.init_db()
+
+    now = datetime.now(timezone.utc)
+    future = (now + timedelta(days=1)).replace(
+        hour=14, minute=0, second=0, microsecond=0
+    )
+    past = now - timedelta(days=1)
+    slots = [
+        (100, 10, past),
+        (101, 10, future),
+        (102, 10, future + timedelta(hours=1)),
+        (103, 11, future),
+        (104, 11, future + timedelta(hours=1)),
+        (105, 12, future),
+    ]
+
+    with closing(database.get_connection()) as connection, connection:
+        connection.execute("DELETE FROM slots")
+        connection.executemany(
+            "INSERT INTO slots (slot_id, doctor_id, starts_at) VALUES (?, ?, ?)",
+            [
+                (slot_id, doctor_id, starts_at.strftime("%Y-%m-%dT%H:%M:%SZ"))
+                for slot_id, doctor_id, starts_at in slots
+            ],
+        )
 
     return appointment_app
 
@@ -82,8 +110,11 @@ def test_get_available_slots(client):
         "slot_id",
         "doctor_id",
         "starts_at",
-        "status"
+        "status",
+        "doctor_name",
     }
+    assert any(slot["doctor_name"] == "Dr. Maya Chen" for slot in slots)
+    assert all(slot["slot_id"] != 100 for slot in slots)
 
 
 def test_get_appointments_empty(client):
@@ -97,7 +128,20 @@ def test_create_appointment_success(
     client, service, monkeypatch
 ):
     mock_valid_patient(monkeypatch, service)
-    mock_notification(monkeypatch, service)
+    monkeypatch.setattr(service, "ZoneInfo", lambda name: timezone(timedelta(hours=-5)))
+    with closing(service.get_connection()) as connection, connection:
+        connection.execute(
+            "UPDATE slots SET starts_at = ? WHERE slot_id = 101",
+            ("2099-12-03T16:00:00Z",),
+        )
+
+    notifications = []
+
+    def publish(url, json, timeout):
+        notifications.append(json)
+        return SimpleNamespace(status_code=201, json=lambda: {"status": "published"})
+
+    monkeypatch.setattr(service.requests, "post", publish)
 
     response = client.post(
         "/appointments",
@@ -113,6 +157,15 @@ def test_create_appointment_success(
     assert appointment["doctor_id"] == 10
     assert appointment["status"] == "confirmed"
     assert appointment["notification_status"] == "published"
+
+    assert notifications == [{
+        "appointment_id": appointment["appointment_id"],
+        "patient_id": 1,
+        "message": (
+            "Your appointment with Dr. Maya Chen at Cedarbridge Hospital is confirmed for "
+            "Thursday, December 3, 2099 at 11:00 AM Eastern time."
+        ),
+    }]
 
     appointments_response = client.get("/appointments")
     appointments = appointments_response.get_json()
@@ -469,3 +522,90 @@ def test_notification_http_200_failed_body_reports_failure(
 
     assert len(appointments) == 1
     assert appointments[0]["status"] == "confirmed"
+
+
+def test_simultaneous_bookings_confirm_only_one_patient(service, monkeypatch):
+    both_requests_ready = Barrier(2)
+    mock_notification(monkeypatch, service)
+
+    def validate_patient(url, timeout):
+        patient_id = int(url.rsplit("/", 1)[-1])
+        both_requests_ready.wait(timeout=10)
+        return SimpleNamespace(
+            status_code=200,
+            json=lambda: {"patient": {"id": patient_id}},
+        )
+
+    monkeypatch.setattr(service.requests, "get", validate_patient)
+
+    def book_slot(patient_id):
+        with service.app.test_client() as client:
+            response = client.post(
+                "/appointments",
+                json={"patient_id": patient_id, "slot_id": 101},
+            )
+            return response.status_code
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        status_codes = list(executor.map(book_slot, (1, 2)))
+
+    assert sorted(status_codes) == [201, 409]
+
+    with service.app.test_client() as client:
+        appointments = client.get("/appointments").get_json()
+        available_ids = {slot["slot_id"] for slot in client.get("/slots").get_json()}
+
+    assert len(appointments) == 1
+    assert appointments[0]["slot_id"] == 101
+    assert appointments[0]["status"] == "confirmed"
+    assert 101 not in available_ids
+    assert 103 in available_ids
+
+
+def test_booking_returning_patient_validates_details(client, service, monkeypatch):
+    def post(url, json, timeout):
+        assert url == f"{service.PATIENT_SERVICE_URL}/patients/verify-details"
+        assert json == {"email": "morgan.ellis@example.com", "phone": "519-555-0101"}
+        assert timeout == 5
+        return SimpleNamespace(
+            status_code=200,
+            json=lambda: {"patient": {"id": 18, "name": "Morgan Ellis"}},
+        )
+
+    monkeypatch.setattr(service.requests, "post", post)
+
+    response = client.post("/booking/returning-patient", json={
+        "email": "morgan.ellis@example.com", "phone": "519-555-0101",
+    })
+    assert response.status_code == 200
+    assert response.get_json() == {"patient": {"id": 18, "name": "Morgan Ellis"}}
+    assert client.get("/booking/demo-patients").status_code == 404
+
+
+def test_booking_returning_patient_rejects_nonmatching_details(client, service, monkeypatch):
+    monkeypatch.setattr(
+        service.requests, "post", lambda *args, **kwargs: SimpleNamespace(status_code=404)
+    )
+
+    response = client.post("/booking/returning-patient", json={
+        "email": "morgan.ellis@example.com", "phone": "519-555-0199",
+    })
+    assert response.status_code == 404
+    assert "patient" not in response.get_json()
+
+
+def test_patient_booking_confirmation_keeps_appointment_id_internal(client, service, monkeypatch):
+    mock_valid_patient(monkeypatch, service)
+    mock_notification(monkeypatch, service)
+
+    response = client.post("/booking/appointments", json={"patient_id": 1, "slot_id": 101})
+
+    assert response.status_code == 201
+    assert response.get_json() == {"status": "confirmed"}
+    appointments = client.get("/appointments").get_json()
+    assert len(appointments) == 1
+    assert appointments[0]["appointment_id"] > 0
+
+    conflict = client.post("/booking/appointments", json={"patient_id": 1, "slot_id": 101})
+    assert conflict.status_code == 409
+    assert conflict.get_json()["error"] == "Appointment slot is already booked"
