@@ -430,7 +430,7 @@
             try {
                 await fetchJson(bookingUrl, { patient_id: patient.id, slot_id: slot.slot_id });
                 byId("confirmation-details").textContent =
-                    `You’re booked with ${slot.doctor_name} on ` +
+                    `${patient.name} is booked with ${slot.doctor_name} on ` +
                     `${dayFormat.format(slot.date)} at ${timeFormat.format(slot.date)} Eastern time.`;
                 confirmation.hidden = false;
                 confirmation.focus();
