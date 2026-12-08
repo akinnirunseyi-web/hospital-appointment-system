@@ -1,7 +1,7 @@
 # Hospital Appointment Booking System
 
-**Microservices Architecture Final Project**  
-**Team:** Seyi, Justin, and Alahi    
+**Microservices Architecture Final Project**
+**Team:** Seyi, Justin, and Alahi
 
 
 ## 1. Project overview
@@ -10,14 +10,13 @@ This project implements a small hospital appointment booking application using i
 
 The goal is to demonstrate **microservice design, separate data ownership, Docker containerization, local Kubernetes orchestration, automated testing, CI/CD, monitoring, centralized logging, and deployment security**.
 
-**Scope:** Synthetic patient records and predefined doctors/appointment slots only. 
+**Scope:** Synthetic patient records and predefined doctors/appointment slots only.
 
-## 2. Proposed architecture
+## 2. Architecture
 
 ```mermaid
 flowchart TD
-    Client[Postman / Optional Web UI] --> Patient[Patient Service]
-    Client --> Appointment[Appointment Service]
+    Client[Booking page or API client] --> Appointment[Appointment Service]
     Appointment -->|Validate patient via REST| Patient
     Appointment -->|Request confirmation via REST| Notification[Notification Service]
     Patient --> PatientDB[(Patient DB)]
@@ -35,11 +34,11 @@ flowchart TD
     end
 ```
 
-Each service owns its own database. Service-to-service communication uses HTTP REST APIs and, within Kubernetes, DNS-based service discovery. The application runs locally; **SNS is the only proposed external AWS service**.
+Each service owns its own database. Service-to-service communication uses HTTP REST APIs and, within Kubernetes, DNS-based service discovery. The application runs locally in Docker Compose or Minikube. Amazon SNS provides external email delivery. See the [component and booking sequence diagrams](docs/README.md).
 
 > **SNS limitation:** Email endpoints must confirm their topic subscriptions. A basic SNS topic is suitable for demonstrating notifications to preapproved test addresses, not for automatically emailing arbitrary patient addresses. For a production-style direct-to-recipient solution, consider Amazon SES instead.
 
-## 3. Services and planned APIs
+## 3. Services and APIs
 
 ### Patient Service — Seyi
 
@@ -49,15 +48,17 @@ Each service owns its own database. Service-to-service communication uses HTTP R
 | `GET` | `/patients` | List patients |
 | `GET` | `/patients/{id}` | Retrieve a patient |
 | `PUT` | `/patients/{id}` | Update a patient |
+| `POST` | `/patients/verify-details` | Verify a returning patient |
 | `GET` | `/health` | Health check |
 
-Patient data: `patient_id`, `name`, `email`, `phone`.
+Patient data: `id`, `name`, `email`, `phone`.
 
 ### Appointment Service — Justin
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| `GET` | `/slots` | List available slots |
+| `GET` | `/booking` | Open the browser booking page |
+| `GET` | `/slots` | List available future slots |
 | `POST` | `/appointments` | Book an available slot |
 | `GET` | `/appointments` | List appointments |
 | `PATCH` | `/appointments/{id}/cancel` | Cancel a booking |
@@ -76,7 +77,7 @@ Appointment data: `appointment_id`, `patient_id`, `doctor_id`, `slot_id`, `statu
 
 Notification data: `notification_id`, `appointment_id`, `message`, `status`, `created_at`. The service publishes messages to an SNS topic using `boto3` and records success/failure. SNS acceptance does not guarantee email delivery; confirm delivery in the subscribed test inbox during the demo.
 
-### Proposed API integration contract
+### API integration contract
 
 1. Client creates a patient via `POST /patients`.
 2. Client retrieves slots via `GET /slots`.
@@ -87,11 +88,11 @@ Notification data: `notification_id`, `appointment_id`, `message`, `status`, `cr
 7. Notification Service saves a notification record and publishes to SNS.
 8. SNS sends the message to **confirmed subscribers**.
 
-**Failure policy:** A notification failure must not silently undo an already committed appointment. Record the failure, return a clear status, and support retry or manual demonstration of recovery. API payload schemas, time zones, HTTP status codes, and retry behavior must be agreed before implementation.
+**Failure policy:** A notification failure leaves the booking confirmed. The booking API reports the notification outcome separately, and failed publication records can be retried. See the [API contracts and database schemas](docs/api-contracts.md) for payloads, HTTP status codes, time zones, and retry behavior.
 
 ## 4. Technology stack
 
-| Area | Planned technology |
+| Area | Implemented technology |
 |---|---|
 | Backend | Python 3 + Flask |
 | Databases | SQLite for prototype, one isolated database per service |
@@ -99,66 +100,31 @@ Notification data: `notification_id`, `appointment_id`, `message`, `status`, `cr
 | Containerization | Docker + Docker Compose |
 | Orchestration | Local Minikube Kubernetes |
 | Cloud email integration | AWS SNS + boto3 |
-| CI/CD | GitHub Actions; self-hosted runner for local cluster deployment |
+| CI/CD | GitHub Actions for tests and image builds. Local deployment to Minikube. |
 | Monitoring | Prometheus + Grafana |
-| Centralized logging | Fluent Bit with an appropriate log backend |
+| Centralized logging | Grafana Alloy, Loki, and Grafana |
 | Source control | GitHub, feature branches and pull requests |
 
 For SQLite on Kubernetes, use persistent volumes and avoid scaling multiple writer pods against the same SQLite file. The HPA demo should scale a stateless service or use a database design that supports concurrent replicas.
 
-## 5. Repository structure
+## 5. Repository structure and submission materials
 
-```text
-hospital-appointment-system/
-├── patient-service/
-│   ├── app.py
-│   ├── database.py
-│   ├── requirements.txt
-│   ├── Dockerfile
-│   └── tests/
-├── appointment-service/
-│   ├── app.py
-│   ├── requirements.txt
-│   ├── Dockerfile
-│   └── tests/
-├── notification-service/
-│   ├── app.py
-│   ├── sns_client.py
-│   ├── requirements.txt
-│   ├── Dockerfile
-│   └── tests/
-├── k8s/
-│   ├── deployments/
-│   ├── services/
-│   ├── configmaps/
-│   ├── storage/
-│   ├── rbac.yaml
-│   ├── network-policies.yaml
-│   └── hpa.yaml
-├── monitoring/
-├── tests/
-├── docs/
-│   ├── architecture.md
-│   ├── api-contracts.md
-│   └── deployment-guide.md
-├── .github/workflows/
-│   └── ci-cd.yml
-├── docker-compose.yml
-├── .env.example
-└── README.md
-```
+| Material | Repository path or submission location |
+| --- | --- |
+| Final technical report | Report file in the final submission |
+| Patient Service source, SQLite schema, dependencies, Dockerfile, and unit tests | `patient-service/` |
+| Appointment Service source, SQLite schema, booking-page templates, dependencies, Dockerfile, and unit tests | `appointment-service/` · `appointment-service/templates/` |
+| Notification Service source, SNS client, SQLite schema, dependencies, Dockerfile, and unit tests | `notification-service/` |
+| Docker Compose application and test configurations | `docker-compose.yml` · `docker-compose.test.yml` |
+| Kubernetes workload, service, configuration, storage, security, and autoscaling manifests | `k8s/` |
+| Monitoring and centralized logging configuration, dashboard, and verification evidence | `monitoring/` |
+| Cross-service automated tests and CI workflow | `tests/` · `.github/workflows/ci.yml` |
+| Architecture diagrams, API contracts, database schemas, and integration test record | `docs/` |
+| Deployment, rollback, and end-to-end acceptance evidence | `evidence/` |
 
+Build images from the included Dockerfiles. The services initialize their own SQLite databases on startup. Run the booking flow with synthetic patient details. Supply AWS credentials and the SNS topic for your own lab environment when verifying email delivery.
 
-The repository structure above represents the target architecture for the completed project.
-
-The Patient, Appointment, and Notification Services have been implemented sufficiently to run together using Docker Compose. Each service includes its own Dockerfile and SQLite database configuration.
-
-The root `docker-compose.yml` and `DOCKER_SETUP.md` files are implemented and verified.
-
-Some components shown in the target structure, including Kubernetes manifests, CI/CD workflows, monitoring configurations, and additional automated tests, may still be under development or awaiting verification.
-
-
-## 6. Getting started 
+## 6. Getting started
 
 ### Prerequisites
 
@@ -184,7 +150,7 @@ git clone https://github.com/akinnirunseyi-web/hospital-appointment-system.git
 cd hospital-appointment-system
 ```
 
-The repository is private. Justin and Alahi must accept their collaborator invitations and authenticate using **their own GitHub accounts** before cloning.
+Use an authorized GitHub account to clone the private repository. If you received an archive for assessment, extract it and run the setup commands from the repository root.
 
 
 ### Run with Docker Compose
@@ -194,7 +160,7 @@ The application uses Docker Compose to run three independent Flask microservices
 **Start all services:**
 
 ```bash
-docker compose up --build -d
+docker compose up -d --build --wait
 ```
 
 **Check service health:**
@@ -236,10 +202,9 @@ The services communicate internally using Docker Compose service names:
 For detailed setup instructions, environment configuration, database persistence, and troubleshooting, see [DOCKER_SETUP.md](DOCKER_SETUP.md).
 
 
-### Test APIs
+### Test the application and APIs
 
-
-### Test APIs
+Open the [booking page](http://localhost:5002/booking), register or verify a synthetic patient, and book an available slot.
 
 The three microservices are accessible locally through the following ports:
 
@@ -263,81 +228,43 @@ Each service should return:
 
 Health checks, internal service communication, and database persistence have been successfully tested using Docker Compose.
 
-Full end-to-end testing of patient registration, appointment booking, cancellation, notification creation, and AWS SNS email delivery remains to be completed or verified.
+See the [Issue #21 acceptance evidence](evidence/issue-21/README.md) for the booking workflow and SNS email checks in Docker Compose and Minikube.
 
 
 ## 7. Amazon SNS setup (test-only)
 
-1. Select **one designated AWS account** for the final demonstration.
-2. Create an SNS **Standard topic** in the AWS Console.
-3. Add an **Email** subscription for a team-controlled test address.
-4. Open the confirmation email and approve the subscription.
-5. Note the topic ARN and AWS Region.
-6. Grant the Notification Service only the required `sns:Publish` permission on that topic.
-7. Supply the region, topic ARN, and credentials through secure configuration; never commit secrets.
-8. Test publication from the Notification Service and confirm the message appears in the test inbox.
-9. Test failure behavior when SNS is unavailable or access is denied.
+1. Select the designated AWS account and create an SNS **Standard topic**.
+2. Subscribe a team-controlled test email address and confirm the subscription from the inbox.
+3. Set `AWS_REGION` and `SNS_TOPIC_ARN` to the region and full ARN of that topic.
+4. Supply authorized credentials with `sns:Publish` and `sns:ListSubscriptionsByTopic` access to the topic. Include the session token for temporary Learner Lab credentials.
+5. Book a synthetic appointment and verify the corresponding confirmation in the test inbox.
 
-Suggested environment variable names (to finalize in the API/configuration contract):
+See the [Notification Service guide](notification-service/README.md), the [Docker Compose SNS setup](DOCKER_SETUP.md#enable-live-sns-email-delivery), and the [Kubernetes deployment guide](k8s/README.md). Keep credential values out of Git and screenshots.
 
-```dotenv
-AWS_REGION=ca-central-1
-SNS_TOPIC_ARN=arn:aws:sns:REGION:ACCOUNT_ID:TOPIC_NAME
-PATIENT_SERVICE_URL=http://patient-service:PORT
-NOTIFICATION_SERVICE_URL=http://notification-service:PORT
+## 8. Kubernetes deployment
+
+The [Minikube deployment guide](k8s/README.md) covers image loading, the `hospital-app` namespace, Deployments, ClusterIP Services, configuration, persistent storage, probes, RBAC, NetworkPolicies, and the stateless HPA demonstration.
+
+Once the Deployments are ready, forward the Appointment Service and open [http://localhost:15002/booking](http://localhost:15002/booking):
+
+```powershell
+kubectl --context minikube -n hospital-app port-forward svc/appointment-service 15002:5002
 ```
 
-Values above are **placeholders**, not working configuration. Use IAM roles where supported, or securely provision restricted credentials for the local demo. Never share access keys in chat, commits, screenshots, or the README.
-
-## 8. Kubernetes deployment (planned)
-
-After Docker integration passes:
-
-```bash
-minikube start
-minikube addons enable metrics-server
-kubectl create namespace hospital-app
-kubectl apply -n hospital-app -f k8s/
-kubectl get pods -n hospital-app
-kubectl get services -n hospital-app
-```
-
-**Important:** The `kubectl apply` command assumes the directory contains valid Kubernetes manifests and that images, secrets, persistent storage, and service configuration are prepared. Depending on the final directory layout, manifests may need to be applied recursively (`kubectl apply -R`) or via Kustomize. Document the verified deployment command before the demo.
-
-Kubernetes requirements include Deployments, Services, ConfigMaps, Secrets, persistent storage, DNS-based service discovery, resource requests/limits, HPA, readiness/liveness probes, RBAC, NetworkPolicies, and a demonstrated rolling update. Verify that the chosen local CNI actually enforces NetworkPolicies.
+See the [Kubernetes security guide](k8s/security/README.md) for policy enforcement checks and the [monitoring guide](monitoring/README.md) for Prometheus, Grafana, Loki, and Alloy.
 
 ## 9. Testing and acceptance criteria
 
-- [ ] Register and retrieve a patient
-- [ ] View appointment slots
-- [ ] Successfully book an available slot
-- [ ] Reject double booking of the same slot
-- [ ] Reject booking for a nonexistent patient
-- [ ] Cancel an appointment
-- [ ] Create and retrieve notification records
-- [ ] Publish SNS confirmation to a confirmed test subscriber
-- [ ] Handle SNS publishing failure without losing the booking
-- [ ] Pass unit tests for each service
-- [ ] Pass inter-service integration tests
-- [ ] Pass end-to-end booking tests
-- [x] Run all services through Docker Compose
-- [x] Build and start all three microservices using Docker Compose
-- [x] Verify health checks for Patient, Appointment, and Notification Services
-- [x] Verify automatic connection to the shared Docker network
-- [x] Verify Appointment Service communication with Patient Service
-- [x] Verify Appointment Service communication with Notification Service
-- [x] Verify SQLite database initialization for all three services
-- [x] Verify SQLite data persistence after container recreation
-- [x] Verify successful shutdown and restart of all three services
-- [ ] Deploy all services to local Kubernetes
-- [ ] Confirm data persists after pod restarts
-- [ ] Demonstrate HPA on a safely scalable service
-- [ ] Display metrics in Grafana and centralized logs
-- [ ] Run CI/CD build, tests, and deployment
-- [ ] Demonstrate a rolling update
-- [ ] Validate RBAC and network policies
-
-**Evidence:** Save screenshots, test output, and deployment instructions in `docs/` without exposing sensitive information.
+| Verification | Evidence |
+| --- | --- |
+| Patient registration, retrieval and update, slot availability, booking and cancellation | [Issue #21 acceptance results](evidence/issue-21/README.md) |
+| Duplicate booking, invalid input, unknown patients, downstream outage, and notification failure | [Issue #21 acceptance results](evidence/issue-21/README.md) · [Issue #12 integration tests](docs/issue-12-integration-tests.md) |
+| SNS email delivery in Docker Compose and Minikube | [Issue #21 acceptance results](evidence/issue-21/README.md) |
+| Unit tests, cross-service integration tests, and Docker builds | [GitHub Actions workflow](.github/workflows/ci.yml) · [Verification run](https://github.com/akinnirunseyi-web/hospital-appointment-system/actions/runs/47984109725) |
+| Kubernetes readiness, persistence checks, and HPA demonstration | [Kubernetes verification and scaling guide](k8s/README.md) |
+| Patient Service rolling update and rollback | [Issue #20 deployment evidence](evidence/issue-20/README.md) |
+| RBAC and NetworkPolicies | [Kubernetes security verification](k8s/security/README.md) |
+| Metrics and centralized logs | [Monitoring setup and verification](monitoring/README.md) |
 
 ## 10. Delivery plan
 
@@ -395,7 +322,7 @@ git pull origin main
 - Hold short daily check-ins and at least two integration checkpoints per week.
 - Use one designated, tested Kubernetes environment for the final demonstration.
 
-### Suggested ownership by folder
+### Ownership by folder
 
 | Path | Lead |
 |---|---|
@@ -404,30 +331,6 @@ git pull origin main
 | `notification-service/`, `k8s/`, `monitoring/` | Alahi |
 
 Ownership does not prevent contributions; changes should be reviewed by the relevant lead.
-
-## 13. Project rubric coverage
-
-| Area | Planned evidence | Marks |
-|---|---|---:|
-| Architecture and design | Independent services, separate DBs, REST APIs, diagrams, discovery | 4 |
-| Docker | Dockerfiles, Compose, environment and non-root security | 3 |
-| Kubernetes | Manifests, networking, HPA, monitoring/logging, RBAC and policies | 4 |
-| Testing | Unit, integration, end-to-end tests | 1.5 |
-| CI/CD and deployment | Automated build/test/deploy and rolling update | 1.5 |
-| Weekly group meetings | Individual progress presentations at required lab meetings | 6 |
-| **Total** | | **20** |
-
-The assignment lists meetings in weeks 6, 7, 9, 10, 11, and 12. Coordinate the four-week execution window with the instructor's required meeting schedule.
-
-## 14. Final demonstration sequence
-
-1. **Seyi:** Explain architecture, service boundaries, databases, and API contracts.
-2. **Seyi:** Register and retrieve a synthetic patient.
-3. **Justin:** Show available slots, book an appointment, and reject a conflicting booking.
-4. **Alahi:** Show the notification record, SNS topic subscription, and received confirmation email.
-5. **Justin:** Demonstrate Docker Compose and CI/CD workflow.
-6. **Alahi:** Show Kubernetes pods, Services, scaling, metrics, and centralized logs.
-7. **All:** Demonstrate tests, rolling update, security controls, and lessons learned.
 
 ## CI/CD and local deployment
 
@@ -448,7 +351,7 @@ Deployment to Minikube is a manual step. Follow the
 [Minikube deployment guide](k8s/README.md) to build and load the images,
 apply the Kubernetes manifests, and verify the services on your local cluster.
 
-## 15. Troubleshooting pointers
+## 13. Troubleshooting pointers
 
 | Symptom | First checks |
 |---|---|
@@ -462,40 +365,8 @@ apply the Kubernetes manifests, and verify the services on your local cluster.
 | Local Minikube deployment fails | Check the cluster status, loaded images, and pod status using the [Minikube deployment guide](k8s/README.md). |
 
 
-## 16. Documentation and project status
+## 14. Documentation and project status
 
-Project documentation will be updated as implementation and testing progress. Detailed Docker Compose setup and troubleshooting instructions are available in [DOCKER_SETUP.md](DOCKER_SETUP.md).
+The services, browser booking flow, Docker Compose setup, and local Kubernetes deployment are implemented. The [acceptance results](evidence/issue-21/README.md) record successful booking and SNS email checks in both environments. The [deployment evidence](evidence/issue-20/README.md) records the Patient Service rolling update and rollback.
 
-### Completed and verified
-
-- **GitHub repository:** Private shared repository established with the agreed microservices project structure.
-- **Patient Service:** Patient registration, patient lookup by ID, health checks, and validation for duplicate email registration and nonexistent patients.
-- **Docker containerization:** Dockerfiles configured for Patient, Appointment, and Notification Services.
-- **Docker Compose (Issue #10):** Configuration implemented, reviewed, tested, and merged into `main`.
-- **Service health checks:** All three microservices successfully start and report healthy.
-- **Internal networking:** Verified communication from Appointment Service to Patient Service and Notification Service using Docker service names.
-- **Database initialization:** All three services successfully initialize their respective SQLite databases.
-- **Database persistence:** Verified that all three SQLite databases retain data after containers are stopped, removed, and recreated.
-- **Container restart:** Successfully tested a clean Docker Compose startup without manual intervention.
-
-### Ongoing or pending verification
-
-- Complete and verify the full patient registration, appointment booking, cancellation, and notification workflow.
-- Complete AWS SNS integration and verify email delivery to a confirmed test subscriber.
-- Deploy and validate the microservices using local Kubernetes (Minikube).
-- Implement and verify CI/CD automation.
-- Implement monitoring, centralized logging, and scaling demonstrations.
-- Complete unit, integration, and end-to-end testing.
-- Validate Kubernetes security controls, rolling updates, and final demonstration requirements.
-
-### Current project status
-
-The three microservices are containerized and can run together using Docker Compose. Health checks, internal networking, and SQLite database persistence have been successfully verified.
-
-Full end-to-end appointment booking, AWS SNS email delivery, Kubernetes deployment, and the remaining project requirements are still subject to implementation or verification.
-
-**Team workflow:** Contributors develop features on separate branches and submit pull requests for review before merging into `main`. Project documentation is maintained as implementation progresses.
-
-
----
-
+The Kubernetes application defaults to one replica per SQLite-backed service. Autoscaling uses a separate stateless workload. SNS depends on valid credentials and a confirmed test subscription. Use synthetic data for demonstration and verify service health, monitoring, and email delivery on the machine used for the demo.
