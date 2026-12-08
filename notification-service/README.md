@@ -266,6 +266,7 @@ current documentation branch.
 - Docker-based end-to-end integration previously verified.
 - Kubernetes deployment and service health checks previously verified.
 - Kubernetes database integrity and write transaction tests passed.
+- Issue #21 verified SNS email delivery in Docker Compose and Minikube. See the [acceptance test evidence](../evidence/issue-21/README.md).
 
 See ../docs/issue-12-integration-tests.md for integration details,
 ../k8s/README.md for Kubernetes deployment, and
