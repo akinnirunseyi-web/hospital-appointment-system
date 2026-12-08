@@ -1,473 +1,218 @@
 # Kubernetes Deployment
 
-## Overview
+This guide deploys the Hospital Appointment Booking System to a local Minikube cluster and verifies the booking workflow, SQLite persistence, and Amazon SNS email delivery. Run the commands from the repository root. The command blocks work in PowerShell unless a Bash variant is labelled.
 
-This directory contains the Kubernetes manifests for deploying the
-Hospital Appointment Booking System to a local Minikube cluster.
+## Architecture
 
-The application consists of three independent Flask microservices:
+| Deployment and Service | Internal URL | SQLite file | PersistentVolumeClaim |
+| --- | --- | --- | --- |
+| Patient | `http://patient-service:5001` | `/app/data/patients.db` | `patient-data` |
+| Appointment | `http://appointment-service:5002` | `/app/data/appointments.db` | `appointment-data` |
+| Notification | `http://notification-service:5003` | `/app/data/notifications.db` | `notification-data` |
 
--   Patient Service --- Port 5001
--   Appointment Service --- Port 5002
--   Notification Service --- Port 5003
+The application resources run in the `hospital-app` namespace. The Appointment Service uses Kubernetes DNS to reach the Patient Service for validation and the Notification Service for confirmation messages. Each deployment mounts its own claim at `/app/data` and uses HTTP readiness and liveness probes on `/health`.
 
-The services communicate through Kubernetes internal DNS. Each service
-maintains its own SQLite database using persistent storage. The
-Notification Service integrates with Amazon SNS to publish appointment
-confirmation emails.
+The `hospital-app-config` ConfigMap contains database paths, internal service URLs, the AWS region, and the SNS topic ARN. The Notification Service reads the region and ARN from the ConfigMap and AWS credentials from the `aws-sns-credentials` Secret.
 
-## Prerequisites
+## 1. Start Minikube
 
--   Docker Desktop (Linux containers)
--   Minikube
--   kubectl
--   Python 3.12 (for local development)
--   AWS Academy Learner Lab account (for live SNS integration)
+Install Docker Desktop with Linux containers enabled, Minikube, and `kubectl`. Start Docker Desktop. Live email delivery also requires an active AWS Academy Learner Lab session or another authorized AWS environment.
 
-## Kubernetes Architecture
-
-  Component                   Kubernetes Resource      Port
-  --------------------------- ------------------------ ------
-  Patient Service             Deployment and Service   5001
-  Appointment Service         Deployment and Service   5002
-  Notification Service        Deployment and Service   5003
-  Application configuration   ConfigMap                ---
-  AWS authentication          Secret                   ---
-  Patient database            PersistentVolumeClaim    ---
-  Appointment database        PersistentVolumeClaim    ---
-  Notification database       PersistentVolumeClaim    ---
-
-All resources are deployed in the `hospital-app` namespace.
-
-## Local Kubernetes Setup
-
-### Start the cluster
-
-Start Docker Desktop, then run:
-
-``` bash
+```powershell
 minikube start --driver=docker
-```
-
-Verify the cluster:
-
-``` bash
-kubectl get nodes
 minikube status
+kubectl --context minikube get nodes
+kubectl --context minikube apply -f k8s/namespace.yaml
+kubectl --context minikube get namespace hospital-app
 ```
 
-Create the application namespace:
+Continue when the node is `Ready` and the namespace exists. The commands below target the default `minikube` profile.
 
-``` bash
-kubectl apply -f k8s/namespace.yaml
-```
+## 2. Build and load the service images
 
-Verify:
-
-``` bash
-kubectl get namespace hospital-app
-```
-
-## Docker Image Build and Loading
-
-Build the three service images:
-
-``` bash
+```powershell
 docker build -t hospital-patient-service:latest ./patient-service
 docker build -t hospital-appointment-service:latest ./appointment-service
 docker build -t hospital-notification-service:latest ./notification-service
-```
 
-Load the images into Minikube:
-
-``` bash
 minikube image load hospital-patient-service:latest
 minikube image load hospital-appointment-service:latest
 minikube image load hospital-notification-service:latest
-```
 
-Verify:
-
-``` bash
 minikube image ls
 ```
 
-The Deployments use `imagePullPolicy: Never`, allowing Minikube to use
-the locally loaded images.
+The Deployments use `imagePullPolicy: Never`, so all three image tags must be present in Minikube. CI builds and tests the images separately. See the [CI workflow](../.github/workflows/ci.yml).
 
-## Application Configuration
+## 3. Configure SNS and AWS credentials
 
-The application uses the ConfigMap `hospital-app-config`.
+### Configure the topic and email subscription
 
-Configuration includes:
+1. In the active Learner Lab, open Amazon SNS and choose a **Standard** topic your lab credentials can access. Create a test topic if needed and permitted by the lab.
+2. Create an **Email** subscription using a team-controlled test inbox. Open the subscription email and confirm it. In SNS, verify that a subscription ARN appears in place of `PendingConfirmation`.
+3. Edit your local copy of [`k8s/config/app-config.yaml`](config/app-config.yaml). Before applying it, set `AWS_REGION` to the topic's region and `SNS_TOPIC_ARN` to the full topic ARN from the SNS console. Use the topic from your own lab session. Keep the remaining ConfigMap entries. The region and topic ARN are configuration values. Keep your lab-specific changes local.
+4. Verify that the credentials have `sns:ListSubscriptionsByTopic` and `sns:Publish` on that topic. The Notification Service checks for a confirmed email subscription before publishing. See the [Notification Service guide](../notification-service/README.md).
 
--   Patient database path
--   Appointment database path
--   Notification database path
--   Patient Service URL
--   Notification Service URL
--   AWS region
--   SNS topic ARN
+### Create or update the credentials Secret
 
-The AWS region and SNS topic ARN are non-secret configuration values.
-The Notification Service receives the ConfigMap settings through
-`envFrom`. AWS credentials are provided separately through a Kubernetes
-Secret.
+Make the current Learner Lab credentials available as `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_SESSION_TOKEN` in your deployment shell. Use the same shell to run the command. Credentials belong in the Secret. Keep credential values out of Git, screenshots, logs, and shared transcripts.
 
-## AWS SNS Configuration
+**PowerShell**
 
-The Notification Service integrates with Amazon SNS using boto3.
+```powershell
+$required = 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN'
+$missing = $required | Where-Object {
+    [string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($_))
+}
+if ($missing) { throw "Set these Learner Lab variables first: $($missing -join ', ')" }
 
-Required configuration:
-
--   `AWS_REGION`
--   `SNS_TOPIC_ARN`
--   `AWS_ACCESS_KEY_ID`
--   `AWS_SECRET_ACCESS_KEY`
--   `AWS_SESSION_TOKEN` (for temporary AWS Academy credentials)
-
-AWS Academy Learner Lab credentials are temporary and must be refreshed
-when the lab session expires.
-
-### Kubernetes Secret
-
-The AWS credentials are stored in the Kubernetes Secret
-`aws-sns-credentials`. The Notification Deployment references this
-Secret using `secretRef`.
-
-Credentials must never be committed to GitHub or included directly in
-Kubernetes YAML files.
-
-For local development, the Secret can be created using the AWS
-credentials obtained from the active Learner Lab session.
-
-Kubernetes Secrets are not automatically encrypted at rest. Production
-environments should use appropriate encryption, access controls and
-managed secret solutions.
-
-### SNS Email Subscription
-
-The SNS topic must be a Standard topic with at least one confirmed email
-subscription. Only confirmed subscribers receive email notifications.
-
-The Notification Service checks for a confirmed email subscription
-before publishing a message.
-
-## Deploy the Application
-
-Apply the ConfigMap:
-
-``` bash
-kubectl apply -f k8s/config/app-config.yaml
+kubectl --context minikube -n hospital-app create secret generic aws-sns-credentials --from-literal="AWS_ACCESS_KEY_ID=$env:AWS_ACCESS_KEY_ID" --from-literal="AWS_SECRET_ACCESS_KEY=$env:AWS_SECRET_ACCESS_KEY" --from-literal="AWS_SESSION_TOKEN=$env:AWS_SESSION_TOKEN" --dry-run=client -o yaml |
+  kubectl --context minikube apply --server-side -f -
 ```
 
-Apply the Kubernetes Services:
+**Bash**
 
-``` bash
-kubectl apply -f k8s/services/
+```bash
+kubectl --context minikube -n hospital-app create secret generic aws-sns-credentials \
+  --from-literal="AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:?Set AWS_ACCESS_KEY_ID}" \
+  --from-literal="AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:?Set AWS_SECRET_ACCESS_KEY}" \
+  --from-literal="AWS_SESSION_TOKEN=${AWS_SESSION_TOKEN:?Set AWS_SESSION_TOKEN}" \
+  --dry-run=client -o yaml | kubectl --context minikube apply --server-side -f -
 ```
 
-Apply the Deployments:
+Check that the Secret exists without displaying its data:
 
-``` bash
-kubectl apply -f k8s/deployments/
+```powershell
+kubectl --context minikube -n hospital-app get secret aws-sns-credentials
 ```
 
-Verify the resources:
+## 4. Apply storage, security, and application resources
 
-``` bash
-kubectl get pods -n hospital-app
-kubectl get services -n hospital-app
-kubectl get pvc -n hospital-app
+For an existing deployment, verify that the Deployment claim names match the existing bound PVCs before applying storage. This preserves access to the existing SQLite records.
+
+```powershell
+kubectl --context minikube apply -f k8s/storage/persistent-volume-claims.yaml
+kubectl --context minikube apply -f k8s/security/
+kubectl --context minikube apply -f k8s/config/app-config.yaml
+kubectl --context minikube apply -f k8s/services/
+kubectl --context minikube apply -f k8s/deployments/
 ```
 
-## Service Communication
+The security manifests define service accounts, RBAC, and NetworkPolicies. See the [security guide](security/README.md) for verification steps and the requirement for a network plugin that enforces NetworkPolicies.
 
-The microservices communicate using Kubernetes internal DNS.
+### Refresh an existing deployment
 
-  Service                Internal URL
-  ---------------------- ------------------------------------
-  Patient Service        `http://patient-service:5001`
-  Appointment Service    `http://appointment-service:5002`
-  Notification Service   `http://notification-service:5003`
+When Learner Lab credentials expire, obtain a fresh credential set and rerun the Secret command in step 3. If the topic or region changed, update and reapply the ConfigMap. Restart the Notification Service after either change so the replacement pod reads the new environment values.
 
-The Appointment Service uses the Patient Service to validate patients
-and the Notification Service to initiate appointment notifications.
-
-## Persistent Storage
-
-Each microservice has a separate PersistentVolumeClaim.
-
-  Service        Database Path                  PVC
-  -------------- ------------------------------ ---------------------
-  Patient        `/app/data/patients.db`        `patient-data`
-  Appointment    `/app/data/appointments.db`    `appointment-data`
-  Notification   `/app/data/notifications.db`   `notification-data`
-
-Each database is mounted at `/app/data` inside its respective container.
-The databases are stored separately to avoid multiple services writing
-to the same SQLite database file.
-
-Verify persistent storage:
-
-``` bash
-kubectl get pvc -n hospital-app
+```powershell
+kubectl --context minikube apply -f k8s/config/app-config.yaml
+kubectl --context minikube -n hospital-app rollout restart deployment/notification-service
+kubectl --context minikube -n hospital-app rollout status deployment/notification-service --timeout=180s
 ```
 
-Inspect database files:
+## 5. Verify rollout, networking, and storage
 
-``` bash
-kubectl exec -n hospital-app deployment/patient-service -- ls -l /app/data
-kubectl exec -n hospital-app deployment/appointment-service -- ls -l /app/data
-kubectl exec -n hospital-app deployment/notification-service -- ls -l /app/data
+```powershell
+kubectl --context minikube -n hospital-app rollout status deployment/patient-service --timeout=180s
+kubectl --context minikube -n hospital-app rollout status deployment/appointment-service --timeout=180s
+kubectl --context minikube -n hospital-app rollout status deployment/notification-service --timeout=180s
+kubectl --context minikube -n hospital-app get deployments,pods,services,pvc
 ```
 
-## Health Checks
+Expect all three application Deployments to be available, their pods to be ready, and their PVCs to show `Bound`.
 
-The Deployments use readiness and liveness probes against each service's
-`/health` endpoint.
+From the Appointment Service pod, verify DNS and HTTP access to the other services:
 
-Verify service health:
-
-``` bash
-kubectl get pods -n hospital-app
+```powershell
+kubectl --context minikube -n hospital-app exec deployment/appointment-service -- python -c "from urllib.request import urlopen; print(urlopen('http://patient-service:5001/health', timeout=5).status)"
+kubectl --context minikube -n hospital-app exec deployment/appointment-service -- python -c "from urllib.request import urlopen; print(urlopen('http://notification-service:5003/health', timeout=5).status)"
 ```
 
-Test internal service communication:
+Both commands should print `200`. To confirm storage paths on the running pods:
 
-``` bash
-kubectl exec -n hospital-app deployment/appointment-service -- python -c "import urllib.request; print(urllib.request.urlopen('http://patient-service:5001/health').read().decode())"
+```powershell
+kubectl --context minikube -n hospital-app exec deployment/patient-service -- ls -l /app/data
+kubectl --context minikube -n hospital-app exec deployment/appointment-service -- ls -l /app/data
+kubectl --context minikube -n hospital-app exec deployment/notification-service -- ls -l /app/data
 ```
 
-``` bash
-kubectl exec -n hospital-app deployment/appointment-service -- python -c "import urllib.request; print(urllib.request.urlopen('http://notification-service:5003/health').read().decode())"
+Keep the PVCs when restarting or redeploying services to retain their data. The historical validation below includes persistence checks after pod restarts.
+
+## 6. Verify booking and email delivery
+
+Start the port-forward and keep this terminal open:
+
+```powershell
+kubectl --context minikube -n hospital-app port-forward svc/appointment-service 15002:5002
 ```
 
-## Verification and Integration Testing
+1. Open [http://localhost:15002/booking](http://localhost:15002/booking).
+2. Register a synthetic patient or select a returning test patient. Choose a named doctor and an available slot.
+3. Confirm the booking. Check that the page shows the correct patient, doctor, date, and time.
+4. Refresh the doctor's availability and verify that the booked slot is gone.
+5. Open the confirmed SNS subscriber's test inbox. Check that the message shows the same doctor, date, and time. Allow for delivery delay and check spam if needed.
 
-The Kubernetes deployment was successfully tested on November 24, 2026.
+The booking is committed before the notification attempt. If the booking succeeds and email delivery fails, use the Notification Service logs to diagnose SNS and check the stored notification status before retrying.
 
-### Deployment Verification
+### Verification evidence
 
--   All three microservices deployed successfully.
--   All three Pods reached `Running` and `Ready` status.
--   Kubernetes Services and internal endpoints were verified.
--   ConfigMap configuration was successfully loaded.
--   All three PersistentVolumeClaims reached `Bound` status.
--   Database files were created in their respective persistent storage
-    locations.
--   Database persistence was verified after Pod restarts.
--   Patient and Notification Service health checks returned HTTP 200.
+- On November 24, 2026, deployment testing verified service readiness, internal health checks, bound PVCs, and database persistence after pod restarts. The Kubernetes booking returned HTTP `201` with a confirmed appointment and a published notification. The test email was received through SNS.
+- [Issue #20 rolling update and rollback](../evidence/issue-20/README.md) records the temporary Patient Service replica increase, rollout, rollback, and restoration of the original configuration.
+- [Issue #21 acceptance evidence](../evidence/issue-21/README.md) records a later successful Minikube booking, removal of the booked slot from availability, and the matching SNS email.
 
-### AWS SNS Integration
+## 7. Demonstrate autoscaling
 
-The Notification Service was successfully authenticated against AWS
-using temporary AWS Academy Learner Lab credentials.
+The application manifests default to one replica per SQLite-backed service. The `hpa-demo` Deployment is a separate stateless workload. Its HPA targets 50% CPU utilization and allows one to three replicas.
 
-Verification included:
+The service manifests configure CPU and memory resources. The application deployment guide recorded CPU requests and limits of `100m` and `500m` and memory requests and limits of `128Mi` and `256Mi`. Refer to the [deployment manifests](deployments/) for current values.
 
--   AWS STS authentication successful.
--   SNS topic access successful.
--   Confirmed email subscription detected.
--   Direct SNS publication successful.
--   Test email received successfully.
+```powershell
+minikube addons enable metrics-server
+kubectl --context minikube apply -f k8s/autoscaling/
+kubectl --context minikube -n hospital-app rollout status deployment/hpa-demo --timeout=180s
+kubectl --context minikube -n hospital-app top pods
+kubectl --context minikube -n hospital-app get hpa hpa-demo
+```
 
-### End-to-End Appointment Booking Test
+Once CPU metrics are available, run a temporary load generator against `hpa-demo`:
 
-An appointment booking was executed through the Appointment Service
-running in Kubernetes.
+```powershell
+kubectl --context minikube -n hospital-app run hpa-load-generator --image=busybox:1.36 --restart=Never -- /bin/sh -c "while true; do wget -q -O /dev/null http://hpa-demo; done"
+kubectl --context minikube -n hospital-app get hpa hpa-demo --watch
+```
 
-  Field                 Result
-  --------------------- -------------
-  HTTP response         201 Created
-  Appointment ID        2
-  Patient ID            1
-  Doctor ID             10
-  Slot ID               102
-  Appointment status    Confirmed
-  Notification status   Published
+After observing scale-out, press **Ctrl+C** to stop the watch, delete the test load pod, and watch the HPA return to its baseline:
 
-The appointment confirmation email was successfully received through
-Amazon SNS.
+```powershell
+kubectl --context minikube -n hospital-app delete pod hpa-load-generator
+kubectl --context minikube -n hospital-app get hpa hpa-demo --watch
+```
 
-**Result:** The complete workflow from patient validation and
-appointment booking through notification publication and email delivery
-was successfully demonstrated.
+The November 24 test recorded 1% CPU at baseline, a peak of 423% with scale-out to three replicas, and scale-in to one replica after the load stopped. SQLite `PRAGMA integrity_check` returned `ok` for all three application databases after testing.
+
+## Monitoring and centralized logging
+
+Follow the [monitoring guide](../monitoring/README.md) to set up Prometheus, Grafana, Loki, and Alloy. Verify Prometheus targets and recent service logs on the cluster being used for the demonstration. Metrics Server supplies Kubernetes resource metrics for the HPA. The monitoring guide covers application metrics and centralized logs.
 
 ## Troubleshooting
 
-  -----------------------------------------------------------------------
-  Issue                               Recommended Check
-  ----------------------------------- -----------------------------------
-  Minikube unavailable                Run `minikube status` and verify
-                                      Docker Desktop
+| Symptom | What to check |
+| --- | --- |
+| Minikube unavailable or API requests time out | Run `minikube status` and `kubectl --context minikube get nodes`. Verify Docker Desktop is running and the node is ready. |
+| Pod cannot start | Inspect its events with `kubectl --context minikube -n hospital-app describe pod <pod-name>`. Check that image tags were loaded and that the ConfigMap, Secret, service accounts, and PVCs exist. |
+| Service health or interservice calls fail | Check pod readiness, Service DNS names and ports, and NetworkPolicy rules. |
+| Data appears missing | Check the Deployment's claim name, the PVC's bound status, and the database path under `/app/data`. |
+| SNS reports an expired token | Refresh all three Learner Lab credential values, update the Secret, and restart the Notification Service. |
+| SNS reports authorization or an invalid topic | Verify the full topic ARN, AWS region, and the active credentials' permissions on that topic. Reapply the ConfigMap if needed and restart the Notification Service. |
+| Booking confirms but email is missing | Check Notification Service logs, the SNS email subscription status, and the test inbox's spam folder. |
+| HPA CPU target shows `<unknown>` | Check Metrics Server, confirm that `kubectl top pods` returns data, and verify the HPA target has CPU requests. |
 
-  Namespace missing                   Apply `k8s/namespace.yaml`
+Inspect recent Notification Service logs with:
 
-  Pod not ready                       Run `kubectl describe pod` and
-                                      inspect Pod logs
-
-  Image unavailable                   Verify image names and load images
-                                      into Minikube
-
-  Service communication failure       Verify Service DNS names, ports and
-                                      health endpoints
-
-  Database persistence issue          Check database paths, volume mounts
-                                      and PVC status
-
-  SNS authentication failure          Verify AWS credentials and active
-                                      Learner Lab session
-
-  SNS publication failure             Check topic ARN, AWS region, IAM
-                                      permissions and confirmed
-                                      subscriptions
-
-  Email not received                  Verify SNS subscription status and
-                                      check spam
-  -----------------------------------------------------------------------
-
-## Security Considerations
-
--   Never commit AWS access keys, secret keys or session tokens.
--   Never commit AWS credential files or `.env` files.
--   Use Kubernetes Secrets for local AWS credential injection.
--   Restrict access to Kubernetes Secrets.
--   Refresh temporary AWS Academy credentials when the lab session
-    expires.
--   Use appropriate production-grade secret management and encryption
-    for production deployments.
-
-## Kubernetes Resource Management and Autoscaling
-### Resource Requests and Limits
-
-CPU and memory requests and limits have been configured for the Patient, Appointment, and Notification Services.
-
-| Resource | Request | Limit |
-|---|---|---|
-| CPU | 100m | 500m |
-| Memory | 128Mi | 256Mi |
-
-Resource requests help Kubernetes allocate sufficient resources when scheduling pods, while resource limits prevent containers from exceeding their configured CPU and memory allocations.
-
-Each hospital microservice is configured with one replica because the application uses SQLite databases with persistent storage. Horizontal autoscaling is therefore demonstrated separately using a stateless application.
-
-### Metrics Server
-
-The Minikube Metrics Server addon provides CPU and memory utilization metrics for Kubernetes workloads.
-
-These metrics are required for CPU-based Horizontal Pod Autoscaling.
-
-Enable the Metrics Server:
-
-```bash
-minikube addons enable metrics-server
+```powershell
+kubectl --context minikube -n hospital-app logs deployment/notification-service --tail=50
 ```
 
-Verify that resource metrics are available:
+## Deployment limitations
 
-```bash
-kubectl top pods -n hospital-app
-```
-
-The Metrics Server was enabled and successfully provided CPU utilization data during autoscaling testing.
-
-### Horizontal Pod Autoscaler (HPA)
-
-A separate stateless application, `hpa-demo`, is used to demonstrate CPU-based horizontal autoscaling without affecting the three hospital microservices.
-
-The autoscaling manifests are located in `k8s/autoscaling/`:
-
-- `hpa-demo-deployment.yaml`
-- `hpa-demo-service.yaml`
-- `hpa-demo-hpa.yaml`
-
-The HPA uses the following configuration:
-
-| Setting | Value |
-|---|---|
-| Target Deployment | hpa-demo |
-| Minimum Replicas | 1 |
-| Maximum Replicas | 3 |
-| Target CPU Utilization | 50% |
-
-Apply the autoscaling manifests:
-
-```bash
-kubectl apply -f k8s/autoscaling/
-```
-
-Verify the HPA:
-
-```bash
-kubectl get hpa -n hospital-app
-```
-
-The HPA automatically adjusts the number of demo pods based on CPU utilization reported by the Metrics Server.
-
-
-### Autoscaling Load Test
-
-A temporary BusyBox pod was used to generate continuous HTTP requests against the internal `hpa-demo` Service.
-
-Start the load generator:
-
-```bash
-kubectl run hpa-load-generator -n hospital-app --image=busybox:1.36 --restart=Never -- /bin/sh -c "while true; do wget -q -O /dev/null http://hpa-demo; done"
-```
-
-Monitor the Horizontal Pod Autoscaler:
-
-```bash
-kubectl get hpa -n hospital-app --watch
-```
-
-Stop the load generator:
-
-```bash
-kubectl delete pod hpa-load-generator -n hospital-app
-```
-
-### Autoscaling Test Results — November 24, 2026
-
-| Test Stage | CPU Utilization | Replicas |
-|---|---|---|
-| Before load | 1% | 1 |
-| During load | 423% | 1 initially, then 3 |
-| After load | 1% | 1 |
-
-During the load test, CPU utilization increased above the configured 50% target. Kubernetes automatically scaled the `hpa-demo` deployment from one replica to three replicas.
-
-After the load generator was deleted, CPU utilization decreased to 1%. Following the scale-down stabilization period, Kubernetes automatically reduced the deployment to one replica.
-
-**Result: PASS — Automatic scale-up and scale-down were successfully demonstrated.**
-
-The Patient, Appointment, and Notification Services remained configured with one replica each to preserve their SQLite-based storage architecture.
-
-### SQLite Database Integrity Verification
-
-Following the autoscaling demonstration, the Patient, Appointment, and Notification Services were verified to be running with one replica each.
-
-SQLite integrity checks were performed against all three databases using `PRAGMA integrity_check`.
-
-| Service | Database | Integrity Check |
-|---|---|---|
-| Patient | patients.db | PASS |
-| Appointment | appointments.db | PASS |
-| Notification | notifications.db | PASS |
-
-All three databases returned `ok`, confirming that the database files were accessible and passed SQLite integrity checks after autoscaling testing.
-
-### Production Deployment Recommendations
-
-The current architecture uses SQLite databases with persistent storage. The three hospital microservices should remain at one replica each because the current database architecture is not designed for concurrent access from multiple application replicas.
-
-For production deployment, the following improvements are recommended:
-
-- Migrate from SQLite to a production-grade database such as PostgreSQL to support concurrent application replicas.
-- Configure database backups, recovery procedures, and persistent storage monitoring.
-- Enable HPA for the hospital microservices only after validating database concurrency, application behaviour, and readiness for horizontal scaling.
-- Adjust CPU and memory requests, limits, and autoscaling thresholds based on production performance testing.
-- Implement centralized monitoring, logging, and alerting for resource utilization and scaling events.
-
-The separate stateless `hpa-demo` deployment demonstrates Kubernetes autoscaling without introducing additional replicas of the SQLite-backed hospital services.
+Minikube and local PVCs support development and demonstration. Before a production deployment, validate a database that supports the required concurrency and availability, establish backup and recovery procedures, and configure production-grade secret management, access controls, and alerting. Use synthetic patient data for tests and screenshots.
