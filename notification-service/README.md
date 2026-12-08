@@ -1,289 +1,108 @@
 # Notification Service
 
-## Overview
-The Notification Service is an independent Flask microservice
-responsible for recording hospital appointment notifications
-and publishing confirmation messages through Amazon SNS.
+The Notification Service is a Flask microservice on port `5003`. It stores appointment notification records in SQLite and publishes confirmation messages through Amazon SNS using boto3. The Appointment Service calls it after committing a booking. If publishing fails, the appointment remains confirmed and the failed notification is recorded separately.
 
-- Framework: Python Flask
-- Port: 5003
-- Database: SQLite (notifications.db)
-- AWS integration: boto3 with Amazon SNS
+## REST API
 
-## REST API Endpoints
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | `/health` | Check service health |
+| GET | `/notifications` | List notification records |
+| GET | `/notifications/{id}` | Retrieve a notification by ID |
+| POST | `/notifications` | Record and publish a notification or retry a failed attempt |
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | /notifications | Create and publish a notification |
-| GET | /notifications | List notification records |
-| GET | /notifications/{id} | Retrieve a notification by ID |
-| GET | /health | Check service health |
+### Create or retry a notification
 
-## Create Notification
+Send `POST /notifications` with a JSON body. The IDs must be positive integers and the message must be a nonempty string.
 
-POST /notifications
-
-Example request:
-
+```json
 {
   "appointment_id": 501,
   "patient_id": 1,
   "message": "Your appointment has been confirmed."
 }
+```
 
-Successful SNS publication returns HTTP 201 with:
+A new successful publish returns HTTP `201 Created`.
 
+```json
 {
   "notification_id": 1,
   "appointment_id": 501,
   "status": "published",
   "sns_message_id": "example-message-id"
 }
+```
 
-If SNS publication fails, the service records the failure
-and returns HTTP 503.
+| Scenario | HTTP status | Behavior |
+| --- | --- | --- |
+| New notification publishes successfully | 201 | Stores the notification as published and returns the SNS message ID |
+| Request repeats an already published appointment | 200 | Returns the existing record without publishing again |
+| Retry of a failed notification succeeds | 200 | Publishes the originally stored message and updates the same record |
+| SNS publication fails | 503 | Keeps the record with status `failed` |
+| POST body or required fields are invalid | 400 | Rejects the request |
+| GET requests an unknown notification ID | 404 | Returns an error |
 
-A repeated request with the same appointment_id returns
-the existing notification with HTTP 200 without republishing.
-
-Invalid requests return HTTP 400.
-Unknown notification IDs return HTTP 404.
+To retry a failed notification, send a valid POST with the same `appointment_id`. The service uses the message already stored for that appointment.
 
 ## Database
 
-The service uses its own SQLite database.
+The service owns its SQLite database, `notifications.db`. The `notifications` table stores `notification_id`, `appointment_id` (unique), `patient_id`, `message`, `status` (`published` or `failed`), `sns_message_id`, `error_description`, and `created_at`. Database files are excluded from Git.
 
-The notifications table stores:
-- notification_id
-- appointment_id (unique)
-- patient_id
-- message
-- status (published or failed)
-- sns_message_id
-- error_description
-- created_at
+## Configuration
 
-Database files are excluded from Git.
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_PATH` | Overrides the path to the SQLite database |
+| `AWS_REGION` | AWS region of the SNS topic |
+| `SNS_TOPIC_ARN` | Full ARN of the SNS Standard topic |
 
-## Amazon SNS Integration
+AWS authentication uses the boto3 credential provider chain. When supplying temporary Learner Lab credentials as environment variables, include the access key ID, secret access key, and session token. Refresh the credentials when the lab session expires. Keep credentials, `.env` files, and Kubernetes Secret values out of Git and screenshots.
 
-Amazon SNS is the external notification delivery service.
+The service needs `sns:Publish` and `sns:ListSubscriptionsByTopic` permissions on the designated topic. It checks for at least one confirmed email subscription before publishing.
 
-Required environment variables:
+### Verify email delivery
 
-- AWS_REGION
-- SNS_TOPIC_ARN
+1. Use an SNS Standard topic in the team-designated AWS environment.
+2. Subscribe a team-controlled test inbox and confirm the subscription from its email.
+3. Configure the topic's region and full ARN, and provide credentials authorized for that topic.
+4. Create a synthetic booking and check the notification result and the test inbox. The SNS message ID records publication. Receipt in the inbox verifies email delivery.
 
-AWS credentials must be supplied securely through the
-AWS credential provider chain or an appropriate IAM role.
-
-The service requires sns:Publish and sns:ListSubscriptionsByTopic permissions for the
-designated SNS topic.
-
-For the final demonstration:
-1. Agree on one team-designated AWS account.
-2. Create an SNS Standard topic.
-3. Subscribe a team-controlled test email address.
-4. Confirm the email subscription.
-5. Configure the topic ARN, region and AWS authentication.
-6. Publish a notification and verify the test inbox.
-
-SNS acceptance does not guarantee email delivery.
-Only confirmed topic subscribers receive SNS emails.
-
-Do not commit AWS credentials or .env files to Git.
-
-## Local Setup
-
-Install dependencies:
-
-pip install -r notification-service/requirements.txt
-
-Start the service from the project root:
-
-python notification-service/app.py
-
-The service listens on port 5003.
-
-
-## Automated Testing
-
-The Notification Service uses pytest for automated API testing.
-
-### Testing Conventions
-
-- Tests are located in `notification-service/tests/test_app.py`.
-- Test functions use the `test_` naming convention.
-- Flask's test client is used to validate API endpoints.
-- Each test uses an isolated temporary SQLite database.
-- The database schema is initialized using the service's database module.
-- AWS SNS publishing is mocked to prevent calls to live AWS resources.
-- Tests use synthetic appointment IDs, patient IDs, and messages.
-- Tests must not depend on production data or AWS credentials.
-
-### Running Tests Locally
+## Run locally
 
 From the project root:
+
+```bash
+python -m pip install -r notification-service/requirements.txt
+python notification-service/app.py
+```
+
+Verify the health endpoint at `http://localhost:5003/health`. Use the [Docker Compose guide](../DOCKER_SETUP.md) to run all three services together. On Kubernetes, the Notification Service is reachable within the application namespace at `http://notification-service:5003`. Follow the [Kubernetes deployment guide](../k8s/README.md) to configure the SNS topic, create or refresh the credentials Secret, and restart the deployment after configuration changes.
+
+## Automated testing
+
+Run the tests from the repository root after installing dependencies:
 
 ```bash
 python -m pytest notification-service/tests/test_app.py -v
 ```
 
-Alternatively, from the `notification-service` directory:
+Tests use Flask's test client, isolated temporary SQLite databases, mocked SNS publishing, and synthetic records. They cover health, lists and lookups, request validation, successful publishing, persistence after publish failure, duplicate requests, and retries. They require no live AWS credentials.
 
-```bash
-python -m pytest tests/test_app.py -v
-```
+The December 1, 2026 local verification recorded **14 passed**. See the [CI workflow](../.github/workflows/ci.yml) for automated checks on pull requests and pushes to `main`.
 
-Install the dependencies before running the tests.
+## Integration evidence
 
-### Test Coverage
+- The November 20, 2026 Learner Lab test verified direct SNS publishing and a Flask POST using synthetic data. The API returned HTTP `201`, status `published`, and an SNS message ID. The test email was received.
+- Issue #21 verified SNS email delivery as part of the end-to-end booking workflow in both Docker Compose and Minikube. [Acceptance test evidence](../evidence/issue-21/README.md)
+- See the [cross-service integration results](../docs/issue-12-integration-tests.md) and [Kubernetes security verification](../k8s/security/README.md) for related evidence.
 
-The automated test suite covers:
+## Troubleshooting
 
-- Health endpoint availability.
-- Empty and populated notification listings.
-- Successful notification creation and SQLite persistence.
-- Successful retrieval of an existing notification by ID.
-- HTTP 404 for nonexistent notifications.
-- HTTP 400 for missing required fields.
-- HTTP 400 for invalid appointment IDs, patient IDs, and messages.
-- Successful SNS publishing using a mock.
-- SNS publishing failures and database persistence.
-- Duplicate notification handling without repeated SNS publishing.
-
-### Local Test Results
-
-Verification date: November 17, 2026.
-
-- Total tests: 13
-- Passed: 13
-- Failed: 0
-- Execution time: 1.19 seconds
-
-All tests passed locally using isolated SQLite databases and mocked SNS dependencies.
-
-No production data, live AWS resources, or AWS credentials were required.
-
-
-## Integration Notes
-
-The Appointment Service sends an HTTP POST request to
-the Notification Service after a booking is committed.
-
-The Notification Service uses its own database and does
-not modify the Appointment Service database.
-
-Within Kubernetes, the service will be reachable through
-the internal DNS name notification-service.
-
-Real SNS delivery, Docker integration
-and Kubernetes deployment have been verified.
-
-### Real Amazon SNS Integration Test — November 20, 2026
-
-Real Amazon SNS integration was successfully tested using an AWS Academy Learner Lab account.
-
-- Created the SNS Standard topic `hospital-appointment-notifications` in `us-east-1`.
-- Configured and confirmed an email subscription.
-- Successfully published notifications using AWS CLI and the Python `boto3` SNS client.
-- Tested the Flask `POST /notifications` endpoint using synthetic appointment and patient IDs.
-- Flask returned HTTP `201 Created`, notification status `published`, and an SNS Message ID.
-- Confirmed receipt of the notification email in Gmail.
-- All 17 automated tests passed using mocked SNS dependencies.
-- AWS credentials were kept outside the Git repository.
-
-**Result:** Real SNS publishing and email delivery were verified successfully.
-
-## Final Deployment and Configuration Update
-
-Verification date: December 1, 2026.
-
-### Environment Variables
-
-| Variable | Purpose |
-|---|---|
-| DATABASE_PATH | SQLite database file location |
-| AWS_REGION | AWS region containing the SNS topic |
-| SNS_TOPIC_ARN | ARN of the designated SNS topic |
-
-The default database location is notifications.db
-inside the notification-service directory.
-
-AWS authentication uses the boto3 credential provider
-chain. Temporary session credentials must include the
-AWS session token.
-
-### Amazon SNS Requirements
-
-Amazon SNS integration is implemented.
-
-Required IAM permissions on the designated topic:
-
-- sns:Publish
-- sns:ListSubscriptionsByTopic
-
-At least one confirmed email subscription is required
-before the service attempts to publish a notification.
-
-Never commit AWS credentials or Kubernetes Secret values
-to the repository.
-
-### Notification Retry Behaviour
-
-- New successful notification: HTTP 201.
-- Previously published notification: HTTP 200 without republishing.
-- Successful retry of a failed notification: HTTP 200.
-- SNS publication failure: HTTP 503.
-- Invalid request: HTTP 400.
-- Unknown notification ID: HTTP 404.
-
-Failed notifications retain their database record and
-can be retried using the same appointment_id.
-Retries use the originally stored message.
-
-### Latest Automated Test Results
-
-Command executed on Windows:
-
-    py -m pytest notification-service/tests/test_app.py -v
-
-Results:
-
-- Python version: 3.14.0
-- pytest version: 9.2.0
-- Total tests: 14
-- Passed: 14
-- Failed: 0
-- Execution time: 0.57 seconds
-
-These results supersede earlier test counts for the
-current documentation branch.
-
-### Deployment Status
-
-- Real Amazon SNS publishing and email delivery previously verified.
-- Docker-based end-to-end integration previously verified.
-- Kubernetes deployment and service health checks previously verified.
-- Kubernetes database integrity and write transaction tests passed.
-- Issue #21 verified SNS email delivery in Docker Compose and Minikube. See the [acceptance test evidence](../evidence/issue-21/README.md).
-
-See ../docs/issue-12-integration-tests.md for integration details,
-../k8s/README.md for Kubernetes deployment, and
-../k8s/security/README.md for security verification.
-
-Live SNS authentication within Kubernetes was not verified
-during Issue #17 security testing.
-
-### Troubleshooting
-
-| Problem | Recommended action |
-|---|---|
-| HTTP 503 | Check SNS configuration, credentials and permissions |
-| Missing SNS configuration | Verify AWS_REGION and SNS_TOPIC_ARN |
-| No confirmed email subscriber | Confirm the SNS email subscription |
-| Expired AWS credentials | Obtain fresh authorized credentials |
-| SQLite access error | Check DATABASE_PATH and directory permissions |
-| Python command unavailable on Windows | Try the py launcher |
-
-Use synthetic patient and appointment identifiers during testing.
+| Symptom | What to check |
+| --- | --- |
+| HTTP 503 when publishing | Check `AWS_REGION`, the full `SNS_TOPIC_ARN`, and credentials and permissions on that topic |
+| No confirmed email subscriber | Confirm the subscription from the test inbox and verify its status in SNS |
+| Expired Learner Lab credentials | Refresh all temporary credential values. On Kubernetes, update the Secret and restart the Notification Service |
+| SNS returned a message ID but no email arrived | Verify the subscription, check the test inbox and spam folder, and allow for delivery delay |
+| SQLite access error | Check `DATABASE_PATH`, directory permissions, and the volume mount if applicable |
