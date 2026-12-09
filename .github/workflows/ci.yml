@@ -161,7 +161,9 @@ jobs:
           k -n hospital-app wait --for=jsonpath='{.status.phase}'=Bound \
             pvc --all --timeout=120s
 
-          k -n hospital-app exec -i deployment/appointment-service -- python - <<'PY'
+          k -n hospital-app exec -i deployment/appointment-service -- python -u - <<'PY'
+          from time import sleep
+          from urllib.error import URLError
           from urllib.request import urlopen
 
           urls = [
@@ -171,10 +173,19 @@ jobs:
           ]
 
           for url in urls:
-              with urlopen(url, timeout=10) as response:
-                  print(f"{url}: HTTP {response.status}")
-                  if response.status != 200:
-                      raise SystemExit(f"Unexpected HTTP status for {url}")
+              print(f"Checking {url}")
+              for attempt in range(1, 11):
+                  try:
+                      with urlopen(url, timeout=3) as response:
+                          if response.status != 200:
+                              raise SystemExit(f"{url}: unexpected HTTP {response.status}")
+                          print(f"{url}: HTTP 200")
+                          break
+                  except (URLError, TimeoutError) as error:
+                      print(f"{url}: attempt {attempt}/10 failed: {error}")
+                      if attempt == 10:
+                          raise SystemExit(f"{url} remained unreachable") from error
+                      sleep(3)
           PY
 
           k -n hospital-app get deployments,pods,services,pvc
@@ -183,6 +194,6 @@ jobs:
         if: failure()
         shell: bash
         run: |
-          minikube -p hospital-ci kubectl -- -n hospital-app get pods,pvc -o wide || true
+          minikube -p hospital-ci kubectl -- -n hospital-app get pods,pvc,services,endpointslices -o wide || true
           minikube -p hospital-ci kubectl -- -n hospital-app get events \
             --sort-by=.lastTimestamp || true
