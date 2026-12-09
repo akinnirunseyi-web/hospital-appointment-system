@@ -2,9 +2,9 @@
 
 ## 1. Architecture overview
 
-The team is developing a Hospital Appointment Booking System using three independently managed Python Flask microservices: **Patient**, **Appointment**, and **Notification**. Seyi has defined the service boundaries and shared API contract so that we can implement and integrate our services consistently. Each service owns its own SQLite database and communicates with other services through HTTP REST APIs using JSON. No service accesses another service's database directly.
+The Hospital Appointment Booking System uses three independently managed Python Flask microservices: **Patient**, **Appointment**, and **Notification**. Seyi defined the service boundaries and shared API contract to guide implementation and integration. Each service owns a SQLite database and communicates with the other services through HTTP REST APIs using JSON. Each service accesses only its own database.
 
-The system uses fictional patient data and predefined appointment slots for development and demonstration.
+The Appointment Service serves the booking page. The browser can register a synthetic patient, verify a returning patient, list available slots, and submit a booking. The system uses fictional patient data and predefined appointment slots for development and demonstration.
 
 ## 2. Architecture diagrams
 
@@ -16,55 +16,57 @@ The system uses fictional patient data and predefined appointment slots for deve
 
 ![Appointment booking sequence](hospital_appointment_final_sequence.svg)
 
-The component diagram illustrates the three services, their private databases, REST communication, Amazon SNS integration, and planned Docker/Kubernetes deployment. The sequence diagram illustrates patient validation, slot reservation, appointment confirmation, and notification publishing.
+The component diagram illustrates the three services, their private databases, REST communication, Amazon SNS integration, and Docker and Kubernetes deployment. The sequence diagram illustrates patient validation, slot reservation, appointment confirmation, and notification publishing. Section 4 documents the browser routes and the current booking response.
 
 ## 3. Service responsibilities
 
 | Service | Owner | Responsibilities | Assigned port |
 |---|---|---|---|
 | Patient Service | Seyi | Register, retrieve, list, and update patients; provide patient validation to Appointment Service | `5001` |
-| Appointment Service | Justin | List available slots, create/list/cancel appointments, prevent double booking, and coordinate service calls | `5002` |
+| Appointment Service | Justin | Serve the booking page, list available slots, create/list/cancel appointments, prevent double booking, and coordinate service calls | `5002` |
 | Notification Service | Alahi | Record notifications, publish booking confirmations through Amazon SNS, and track publishing outcomes | `5003` |
 
 ## 4. Appointment booking flow
 
-1. The client registers a fictional patient through `POST /patients`.
-2. The client retrieves available appointment slots through `GET /slots`.
-3. The client requests a booking through `POST /appointments` using `patient_id` and `slot_id`.
-4. Appointment Service validates the patient by calling Patient Service `GET /patients/{id}`.
-5. Appointment Service atomically reserves the slot and saves the confirmed booking in its own database.
-6. Appointment Service calls Notification Service `POST /notifications`.
-7. Notification Service records the outcome of an Amazon SNS publish attempt. SNS sends messages to confirmed test subscribers; a successful SNS publish does not itself prove email delivery.
+1. The browser opens `GET /booking`. A new patient submits `POST /booking/patients`, which forwards the request to `POST /patients`. A returning patient submits `POST /booking/returning-patient`, which forwards the request to `POST /patients/verify-details`.
+2. The browser uses `GET /slots` to list available future slots and submits the selected `patient_id` and `slot_id` to `POST /booking/appointments`. API clients can use `POST /appointments` for the full booking response.
+3. The Appointment Service validates the patient through `GET /patients/{patient_id}`. It atomically reserves the slot and commits the confirmed booking in its own database.
+4. The Appointment Service calls `POST /notifications`. The Notification Service stores a notification record, attempts SNS publication, and records the outcome.
+5. The browser booking endpoint returns the appointment confirmation. The full booking API also reports the notification status. Verify email delivery in the confirmed test subscriber's inbox.
 
-If patient validation fails or Patient Service is unavailable, no booking should be committed. If notification publishing fails after a booking has been committed, the booking remains confirmed and the failure is recorded for follow-up.
+Failed patient validation or an unavailable Patient Service prevents the booking from being committed. If the booking has already been committed and SNS publication fails, the appointment remains confirmed and the notification failure is recorded. See the [shared API contract](api-contracts.md) for status codes, response examples, and retry behavior.
 
 ## 5. Service communication and data ownership
 
-- All service-to-service calls use HTTP REST and JSON.
-- Patient Service owns patient records; Appointment Service owns appointment slots and bookings; Notification Service owns notification records and SNS publishing results.
-- Services use integer identifiers, and appointment timestamps follow ISO 8601 UTC.
-- We have assigned a five-second timeout for outbound service calls and will avoid unsafe automatic retries of creation requests.
-- Our shared API contract specifies request and response formats, HTTP status codes, errors, and integration expectations.
+- Interservice calls use HTTP REST and JSON. The Appointment Service uses a five-second timeout for outbound calls to Patient and Notification.
+- The Patient Service owns patient records. The Appointment Service owns slots and bookings. The Notification Service owns notification records and SNS publishing results.
+- Identifiers are integers. Slot start times are stored in UTC. The browser booking page displays Eastern time.
+- The Appointment Service commits the booking before requesting a notification. An explicit retry of a failed notification updates the existing record for that appointment.
 
 **[Read the shared API contract](api-contracts.md)**
 
 ## 6. Deployment and infrastructure design
 
-We plan to use **Docker Compose** for integrated local development and **Kubernetes** for container orchestration and service discovery. Within Kubernetes, services communicate through internal ClusterIP service names. Our delivery architecture also includes GitHub Actions for automated checks and container image builds, with monitoring and logging components represented in the architecture diagram.
-
-Each service will retain its own data store. Kubernetes deployment details, storage configuration, scaling behaviour, and monitoring will be validated during implementation; the diagram represents the target architecture rather than evidence that every component is deployed.
+| Area | Implementation |
+| --- | --- |
+| Docker Compose | Each service runs in its own container, uses service-name DNS, and stores SQLite data in a separate named volume. [Compose setup](../DOCKER_SETUP.md) |
+| Minikube | The `hospital-app` namespace contains application Deployments and ClusterIP Services. Service names provide internal DNS. A ConfigMap supplies the application settings, a Secret supplies AWS credentials, and a separate PVC stores each SQLite database. [Kubernetes deployment guide](../k8s/README.md) |
+| Scaling and rollout | Each SQLite-backed application service defaults to one replica. The HPA demonstration uses a separate stateless workload. [Patient Service rolling update and rollback evidence](../evidence/issue-20/README.md) |
+| CI | GitHub Actions runs service unit tests, cross-service integration tests, and container image builds on pull requests and pushes to `main`. Minikube deployment is manual. [CI workflow](../.github/workflows/ci.yml) |
+| Observability | Prometheus scrapes application metrics. Alloy ships application logs to Loki, and Grafana displays metrics and queries those logs. [Monitoring setup](../monitoring/README.md) |
 
 ## 7. Security and notification design
 
-We will use synthetic data only. AWS credentials, SNS topic identifiers containing sensitive account details, and other secrets must not be committed to the repository. Notification Service will use appropriately scoped AWS permissions to publish to an SNS topic with confirmed test subscribers. SNS publish acceptance and successful email delivery are separate checks.
+Use synthetic patient records and a team-controlled SNS test inbox. Supply AWS credentials through the deployment environment and keep credentials and patient data out of the repository and screenshots. The Notification Service requires `sns:ListSubscriptionsByTopic` and `sns:Publish` permissions on its configured topic and checks for a confirmed email subscription before publishing. Verify both SNS publication and delivery to the inbox.
+
+Kubernetes uses dedicated service accounts, RBAC, and ingress NetworkPolicies. The network plugin must support policy enforcement. See the [Kubernetes security guide](../k8s/security/README.md) and [Notification Service guide](../notification-service/README.md).
 
 ## 8. Implementation and verification status
 
-The Patient Service has been tested locally for patient creation (`POST /patients`), retrieval (`GET /patients/{id}`), health checking (`GET /health`), duplicate-email handling, and unknown-patient handling. Patient listing (`GET /patients`) and updating (`PUT /patients/{id}`) remain in the implementation plan until verified.
+The Patient, Appointment, and Notification APIs and the browser booking flow are implemented. The [cross-service integration results](issue-12-integration-tests.md) cover patient validation, booking, and notification behavior. The [acceptance evidence](../evidence/issue-21/README.md) records the browser booking workflow and SNS email delivery in Docker Compose and Minikube, alongside the documented negative scenarios.
 
-The Appointment and Notification API interfaces are defined in our shared contract; their implementation, SNS email delivery, end-to-end integration, and Kubernetes deployment require separate testing and evidence before we mark them complete.
+The [Kubernetes guide](../k8s/README.md) documents rollout, storage, and autoscaling verification steps. The [monitoring guide](../monitoring/README.md) contains the monitoring and log-verification procedure for the target demo cluster.
 
 ## 9. Documentation and change control
 
-I maintain the architecture and API contract as our shared integration baseline. Justin and Alahi will implement their respective services against these interfaces and raise proposed changes before altering endpoint paths, request fields, response structures, service ports, or failure behaviour. We will record approved changes in the repository and validate them through integration testing.
-
+Seyi maintains the architecture and API contract as the shared integration baseline. Justin owns the Appointment interfaces. Alahi owns the Notification interfaces and SNS configuration. Review changes to endpoints, payloads, ports, or failure behavior with the affected service owners. Record changes in the repository and update the integration tests where applicable.
