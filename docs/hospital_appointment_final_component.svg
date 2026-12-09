@@ -69,10 +69,10 @@
 <text x="139" y="396" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="700" fill="#1b3f78" text-anchor="start">KUBERNETES CLUSTER • SERVICE DISCOVERY VIA DNS</text>
 <rect x="1005" y="372" width="113.60000000000001" height="25" rx="12" fill="#dbe9ff" stroke="#dbe9ff" stroke-width="0"/>
 <text x="1015" y="389" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="600" fill="#315b9b" text-anchor="start">Local cluster</text>
-<text x="77" y="442" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="600" fill="#587296" text-anchor="start">Namespace: hospital-booking</text>
+<text x="77" y="442" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="600" fill="#587296" text-anchor="start">Namespace: hospital-app</text>
 <text x="77" y="467" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#587296" text-anchor="start">Kubernetes DNS: patient-service, appointment-service, notification-service (ClusterIP)</text>
 <rect x="92" y="502" width="1130" height="70" rx="13" fill="#fff" stroke="#c4d5ee" stroke-width="1.5"/>
-<text x="657" y="532" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#1c477b" text-anchor="middle">CLIENT ACCESS: PORT-FORWARD / OPTIONAL INGRESS</text>
+<text x="657" y="532" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#1c477b" text-anchor="middle">DEMO ACCESS: PORT-FORWARD</text>
 <text x="657" y="554" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#5d7391" text-anchor="middle">REST endpoints: POST /patients • POST /appointments • POST /notifications</text>
 <rect x="87" y="621" width="350" height="250" rx="17" fill="#fff" stroke="#c6d7eb" stroke-width="1.5"/>
 <rect x="87" y="621" width="350" height="8" rx="4" fill="#3e7bba" stroke="#3e7bba" stroke-width="0"/>
@@ -110,7 +110,7 @@
 <path d="M1004 813 V851 Q1047 873 1090 851 V813" fill="#eaf3ff" stroke="#4c80bc" stroke-width="2"/>
 <path d="M1004 832 Q1047 853 1090 832" fill="none" stroke="#4c80bc" stroke-width="1.5"/>
 <text x="1047" y="887" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="600" fill="#2b4c74" text-anchor="middle">Private SQLite DB</text>
-<path d="M437 697 H478" fill="none" stroke="#7355b6" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M478 697 H437" fill="none" stroke="#7355b6" stroke-width="3" marker-end="url(#arrow)"/>
 <text x="458" y="685" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="600" fill="#546b88" text-anchor="middle">HTTP GET</text>
 <path d="M830 697 H871" fill="none" stroke="#198a81" stroke-width="3" marker-end="url(#arrow)"/>
 <text x="851" y="685" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="600" fill="#546b88" text-anchor="middle">HTTP POST</text>
