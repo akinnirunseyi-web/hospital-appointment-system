@@ -1,4 +1,3 @@
-
 name: Hospital Appointment System CI
 
 on:
@@ -86,7 +85,6 @@ jobs:
             -f docker-compose.test.yml \
             down
 
-
   docker-build:
     name: Build Docker images
     runs-on: ubuntu-latest
@@ -108,3 +106,83 @@ jobs:
           docker build \
             -t hospital-${{ matrix.service }}:${{ github.sha }} \
             ./${{ matrix.service }}
+
+  minikube-deploy:
+    name: Deploy and verify on Minikube
+    needs: [unit-tests, integration-tests, docker-build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Start Minikube
+        shell: bash
+        run: |
+          curl -fsSL --retry 3 \
+            https://storage.googleapis.com/minikube/releases/v1.39.0/minikube-linux-amd64 \
+            -o "$RUNNER_TEMP/minikube"
+          sudo install -m 0755 "$RUNNER_TEMP/minikube" /usr/local/bin/minikube
+          minikube start -p hospital-ci --driver=docker --wait=all
+
+      - name: Build and load application images
+        shell: bash
+        run: |
+          for service in patient-service appointment-service notification-service; do
+            image="hospital-${service}:latest"
+            docker build -t "$image" "./$service"
+            minikube -p hospital-ci image load "$image"
+          done
+
+      - name: Apply manifests and verify deployment
+        shell: bash
+        run: |
+          k() { minikube -p hospital-ci kubectl -- "$@"; }
+
+          k apply -f k8s/namespace.yaml
+          k -n hospital-app create secret generic aws-sns-credentials \
+            --from-literal=AWS_ACCESS_KEY_ID=ci-placeholder \
+            --from-literal=AWS_SECRET_ACCESS_KEY=ci-placeholder \
+            --from-literal=AWS_SESSION_TOKEN=ci-placeholder
+
+          k apply -f k8s/storage/persistent-volume-claims.yaml
+          k apply -f k8s/security/
+          k apply -f k8s/config/app-config.yaml
+          k apply -f k8s/services/
+          k apply -f k8s/deployments/
+
+          for service in patient-service appointment-service notification-service; do
+            k -n hospital-app rollout status "deployment/$service" --timeout=180s
+          done
+
+          k -n hospital-app wait --for=jsonpath='{.status.phase}'=Bound \
+            pvc --all --timeout=120s
+
+          k -n hospital-app exec -i deployment/appointment-service -- python - <<'PY'
+          from urllib.request import urlopen
+
+          urls = [
+              "http://patient-service:5001/health",
+              "http://notification-service:5003/health",
+              "http://127.0.0.1:5002/booking",
+          ]
+
+          for url in urls:
+              with urlopen(url, timeout=10) as response:
+                  print(f"{url}: HTTP {response.status}")
+                  if response.status != 200:
+                      raise SystemExit(f"Unexpected HTTP status for {url}")
+          PY
+
+          k -n hospital-app get deployments,pods,services,pvc
+
+      - name: Show Kubernetes diagnostics on failure
+        if: failure()
+        shell: bash
+        run: |
+          minikube -p hospital-ci kubectl -- -n hospital-app get pods,pvc -o wide || true
+          minikube -p hospital-ci kubectl -- -n hospital-app get events \
+            --sort-by=.lastTimestamp || true
